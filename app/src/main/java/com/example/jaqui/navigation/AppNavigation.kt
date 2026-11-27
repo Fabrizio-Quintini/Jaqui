@@ -12,6 +12,7 @@ import com.example.jaqui.ui.screens.FormularioScreen
 import com.example.jaqui.ui.screens.LoginScreen
 import com.example.jaqui.ui.screens.MemoriaScreen
 import com.example.jaqui.ui.screens.MenuScreen
+import com.example.jaqui.ui.screens.PostScreen
 import com.example.jaqui.ui.screens.QuizScreen
 import com.example.jaqui.ui.screens.TarjetasScreen
 import com.example.jaqui.ui.screens.TraductorScreen
@@ -25,6 +26,12 @@ fun AppNavigation(modifier: Modifier = Modifier) {
         startDestination = "inicio",
         modifier = modifier
     ) {
+        composable("posts") {
+            PostScreen(
+                viewModel = viewModel()
+            )
+        }
+
         composable("inicio") {
             TraductorScreen(
                 onInvitadoClick = {
@@ -44,12 +51,15 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 onTarjetasClick = {
                     navController.navigate("tarjetas")
                 },
-                onQuizClick =  {
+                onQuizClick = {
                     navController.navigate("quiz")
                 },
                 onMemoriaClick = {
                     navController.navigate("memoria")
-            }
+                },
+                onPostsClick = {
+                    navController.navigate("posts")
+                }
             )
         }
 

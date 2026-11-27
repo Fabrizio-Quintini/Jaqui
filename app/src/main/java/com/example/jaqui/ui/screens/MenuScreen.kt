@@ -16,7 +16,8 @@ import androidx.compose.ui.unit.sp
 fun MenuScreen(modifier: Modifier = Modifier,
                onTarjetasClick:() -> Unit = {},
                onQuizClick:() -> Unit = {},
-               onMemoriaClick:() -> Unit = {}
+               onMemoriaClick:() -> Unit = {},
+               onPostsClick:() -> Unit = {}
     ) {
     Column(
         modifier = modifier.fillMaxSize(),
@@ -51,6 +52,12 @@ fun MenuScreen(modifier: Modifier = Modifier,
             onClick = onMemoriaClick
         ) {
             Text(text = "Memorice")
+        }
+
+        Button(
+            onClick = onPostsClick
+        ) {
+            Text(text = "Ver posts (Demo API)")
         }
     }
 }

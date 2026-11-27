@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Permiso necesario para hacer peticiones HTTP -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Vibración: permiso "normal", se otorga automáticamente al instalar -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
