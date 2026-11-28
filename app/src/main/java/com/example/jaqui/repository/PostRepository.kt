@@ -1,13 +1,15 @@
+
 package com.example.jaqui.repository
 
 import com.example.jaqui.data.model.Post
+import com.example.jaqui.data.remote.ApiService
 import com.example.jaqui.data.remote.RetrofitInstance
 
-// Este repositorio se encarga de acceder a los datos usando Retrofit
-class PostRepository {
+class PostRepository(
+    private val apiService: ApiService = RetrofitInstance.api
+) : PostsRepository {
 
-    // Función que obtiene los posts desde la API
-    suspend fun getPosts(): List<Post> {
-        return RetrofitInstance.api.getPosts()
+    override suspend fun getPosts(): List<Post> {
+        return apiService.getPosts()
     }
 }

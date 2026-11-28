@@ -4,33 +4,18 @@ package com.example.jaqui.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.jaqui.model.VocabularioTransporte
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.jaqui.viewmodel.QuizViewModel
 
 @Composable
-fun QuizScreen() {
-
-    // Lista de palabras que utilizaremos en el cuestionario.
-    val palabras = VocabularioTransporte.palabras
-
-    // Guarda el número de la pregunta actual.
-    var indicePregunta by remember {
-        mutableIntStateOf(0)
-    }
-
-    // Guarda la cantidad de respuestas correctas.
-    var puntuacion by remember {
-        mutableIntStateOf(0)
-    }
-
-    // Guarda la respuesta elegida. null significa que aún no respondió.
-    var respuestaSeleccionada by remember {
-        mutableStateOf<String?>(null)
-    }
+fun QuizScreen(
+    viewModel: QuizViewModel = viewModel()
+) {
+    // Observamos el estado que administra el ViewModel.
+    val estado by viewModel.estado.collectAsState()
 
     Column(
         modifier = Modifier
@@ -39,92 +24,61 @@ fun QuizScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-
         Text(
             text = "Cuestionario",
             style = MaterialTheme.typography.headlineMedium
         )
 
-        // Comprueba si todavía quedan preguntas.
-        if (indicePregunta < palabras.size) {
-
-            val palabraActual = palabras[indicePregunta]
+        if (!estado.terminado) {
 
             Text(
-                text = "Pregunta ${indicePregunta + 1} de ${palabras.size}"
+                text = "Pregunta ${estado.indiceActual + 1} de ${viewModel.obtenerTotalPreguntas()}"
             )
 
             Text(
-                text = palabraActual.imagen,
+                text = viewModel.obtenerImagen(),
                 style = MaterialTheme.typography.displayLarge
             )
 
             Text(
-                text = "¿Qué significa \"${palabraActual.turco}\"?",
+                text = "¿Qué significa \"${viewModel.obtenerPalabraTurca()}\"?",
                 style = MaterialTheme.typography.titleLarge
             )
 
-            // Genera dos alternativas incorrectas y una correcta.
-            val opciones = remember(indicePregunta) {
-                (
-                        palabras
-                            .filter {
-                                it.espanol != palabraActual.espanol
-                            }
-                            .shuffled()
-                            .take(2)
-                            .map {
-                                it.espanol
-                            } + palabraActual.espanol
-                        ).shuffled()
-            }
-
-            // Muestra las tres alternativas.
-            opciones.forEach { opcion ->
-
+            // Mostramos las alternativas generadas por el ViewModel.
+            estado.opciones.forEach { opcion ->
                 Button(
                     onClick = {
-                        // Solo permite responder una vez por pregunta.
-                        if (respuestaSeleccionada == null) {
-
-                            respuestaSeleccionada = opcion
-
-                            // Suma un punto si la respuesta es correcta.
-                            if (opcion == palabraActual.espanol) {
-                                puntuacion++
-                            }
-                        }
+                        viewModel.responder(opcion)
                     },
+                    enabled = estado.respuestaSeleccionada == null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(text = opcion)
                 }
             }
 
-            // Muestra el mensaje después de responder.
-            if (respuestaSeleccionada != null) {
-
+            // El mensaje también viene del estado del ViewModel.
+            estado.mensaje?.let { mensaje ->
                 Text(
-                    text = if (
-                        respuestaSeleccionada == palabraActual.espanol
-                    ) {
-                        "¡Correcto! 🎉"
-                    } else {
-                        "¡Inténtalo de nuevo en la siguiente pregunta!"
-                    },
+                    text = mensaje,
                     style = MaterialTheme.typography.titleMedium
                 )
+            }
 
-                // Avanza solo después de seleccionar una alternativa.
+            // Permitimos avanzar después de responder.
+            if (estado.respuestaSeleccionada != null) {
                 Button(
                     onClick = {
-                        indicePregunta++
-                        respuestaSeleccionada = null
+                        viewModel.siguientePregunta()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (indicePregunta < palabras.lastIndex) {
+                        text = if (
+                            estado.preguntasRespondidas + 1 <
+                            viewModel.obtenerTotalPreguntas()
+                        ) {
                             "Siguiente pregunta"
                         } else {
                             "Ver resultado"
@@ -134,28 +88,24 @@ fun QuizScreen() {
             }
 
             Text(
-                text = "Puntuación: $puntuacion"
+                text = "Puntuación: ${estado.puntuacion}"
             )
 
         } else {
 
-            // Pantalla final cuando se terminan todas las preguntas.
             Text(
                 text = "¡Cuestionario terminado! 🎉",
                 style = MaterialTheme.typography.headlineSmall
             )
 
             Text(
-                text = "Tu puntuación: $puntuacion de ${palabras.size}",
+                text = "Tu puntuación: ${estado.puntuacion} de ${viewModel.obtenerTotalPreguntas()}",
                 style = MaterialTheme.typography.titleLarge
             )
 
-            // Reinicia el cuestionario.
             Button(
                 onClick = {
-                    indicePregunta = 0
-                    puntuacion = 0
-                    respuestaSeleccionada = null
+                    viewModel.reiniciar()
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
