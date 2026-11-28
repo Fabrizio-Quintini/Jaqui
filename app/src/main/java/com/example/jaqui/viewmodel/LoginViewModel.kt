@@ -5,8 +5,11 @@ import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jaqui.data.local.JaquiDataStore
+import com.example.jaqui.data.remote.ApiConfig
 import com.example.jaqui.model.LoginErrores
 import com.example.jaqui.model.LoginUiState
+import com.example.jaqui.repository.AuthRepository
+import com.example.jaqui.repository.AuthRepositoryImpl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +21,10 @@ class LoginViewModel(
 ) : AndroidViewModel(application) {
 
     private val almacenamiento = JaquiDataStore(application)
+    private val repositorio: AuthRepository = AuthRepositoryImpl(
+        ApiConfig.authApi,
+        almacenamiento
+    )
 
     private val _estado = MutableStateFlow(LoginUiState())
     val estado: StateFlow<LoginUiState> = _estado.asStateFlow()
@@ -46,21 +53,23 @@ class LoginViewModel(
         val correo = _estado.value.correo.trim().lowercase()
 
         viewModelScope.launch {
-            if (almacenamiento.verificarCredenciales(
-                    correo = correo,
-                    password = _estado.value.password
-                )
-            ) {
-                onExitoso()
-            } else {
-                _estado.update {
-                    it.copy(
-                        errores = it.errores.copy(
-                            general = "El correo o la contraseña no coinciden con ninguna cuenta"
+            val resultado = repositorio.verificarCredenciales(
+                correo = correo,
+                password = _estado.value.password
+            )
+
+            resultado
+                .onSuccess { onExitoso() }
+                .onFailure { error ->
+                    _estado.update {
+                        it.copy(
+                            errores = it.errores.copy(
+                                general = error.message
+                                    ?: "El correo o la contraseña no coinciden con ninguna cuenta"
+                            )
                         )
-                    )
+                    }
                 }
-            }
         }
     }
 

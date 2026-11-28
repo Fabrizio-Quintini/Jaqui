@@ -9,6 +9,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import com.example.jaqui.model.Palabra
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class Usuario(
@@ -27,6 +29,8 @@ class JaquiDataStore(private val context: Context) {
             intPreferencesKey("indice_tarjeta")
         private val USUARIOS =
             stringPreferencesKey("usuarios")
+        private val PALABRAS =
+            stringPreferencesKey("palabras_cache")
     }
 
     val indiceTarjeta: Flow<Int> =
@@ -67,6 +71,48 @@ class JaquiDataStore(private val context: Context) {
     ): Boolean {
         val usuario = obtenerUsuarios()[correo]
         return usuario != null && usuario.password == password
+    }
+
+    suspend fun guardarPalabras(palabras: List<Palabra>) {
+        context.dataStore.edit { preferencias ->
+            preferencias[PALABRAS] = serializarPalabras(palabras)
+        }
+    }
+
+    suspend fun obtenerPalabrasCache(): List<Palabra> {
+        val json = context.dataStore.data.first()[PALABRAS]
+        return parsearPalabras(json)
+    }
+
+    private fun parsearPalabras(json: String?): List<Palabra> {
+        if (json.isNullOrBlank()) return emptyList()
+        return try {
+            val arreglo = JSONArray(json)
+            (0 until arreglo.length()).map { i ->
+                val objeto = arreglo.getJSONObject(i)
+                Palabra(
+                    imagen = objeto.optString("imagen"),
+                    turco = objeto.optString("turco"),
+                    espanol = objeto.optString("espanol")
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun serializarPalabras(palabras: List<Palabra>): String {
+        val arreglo = JSONArray()
+        palabras.forEach { palabra ->
+            arreglo.put(
+                JSONObject().apply {
+                    put("imagen", palabra.imagen)
+                    put("turco", palabra.turco)
+                    put("espanol", palabra.espanol)
+                }
+            )
+        }
+        return arreglo.toString()
     }
 
     private fun parsearUsuarios(json: String?): Map<String, Usuario> {

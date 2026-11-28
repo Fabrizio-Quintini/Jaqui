@@ -5,8 +5,11 @@ import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jaqui.data.local.JaquiDataStore
+import com.example.jaqui.data.remote.ApiConfig
 import com.example.jaqui.model.FormularioErrores
 import com.example.jaqui.model.FormularioUiState
+import com.example.jaqui.repository.AuthRepository
+import com.example.jaqui.repository.AuthRepositoryImpl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +21,10 @@ class FormularioViewModel(
 ) : AndroidViewModel(application) {
 
     private val almacenamiento = JaquiDataStore(application)
+    private val repositorio: AuthRepository = AuthRepositoryImpl(
+        ApiConfig.authApi,
+        almacenamiento
+    )
 
     private val _estado = MutableStateFlow(FormularioUiState())
     val estado: StateFlow<FormularioUiState> = _estado.asStateFlow()
@@ -74,23 +81,23 @@ class FormularioViewModel(
         val correo = estadoActual.correo.trim().lowercase()
 
         viewModelScope.launch {
-            if (almacenamiento.usuarioExiste(correo)) {
-                _estado.update {
-                    it.copy(
-                        errores = it.errores.copy(
-                            correo = "El correo ya está registrado. Inicia sesión."
-                        )
-                    )
-                }
-                return@launch
-            }
-
-            almacenamiento.guardarUsuario(
+            val resultado = repositorio.registrar(
                 nombre = estadoActual.nombre.trim(),
                 correo = correo,
                 password = estadoActual.password
             )
-            onExitoso()
+
+            resultado
+                .onSuccess { onExitoso() }
+                .onFailure { error ->
+                    _estado.update {
+                        it.copy(
+                            errores = it.errores.copy(
+                                correo = error.message ?: "No se pudo registrar el usuario"
+                            )
+                        )
+                    }
+                }
         }
     }
 

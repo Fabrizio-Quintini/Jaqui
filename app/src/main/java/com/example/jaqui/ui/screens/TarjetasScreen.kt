@@ -38,8 +38,22 @@ fun TarjetasScreen(
     viewModel: TarjetasViewModel = viewModel()
 ) {
     val estado by viewModel.estado.collectAsState()
-    val palabraActual = viewModel.palabras[estado.indiceActual]
+    val palabraActual = estado.palabras.getOrNull(estado.indiceActual)
     val context = LocalContext.current
+
+    if (estado.cargando || palabraActual == null) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Cargando vocabulario...")
+            Text("Origen: ${estado.origen}")
+        }
+        return
+    }
 
     val rotacionTarjeta by animateFloatAsState(
         targetValue = if (estado.mostrarEspanol) 180f else 0f,
@@ -96,13 +110,18 @@ fun TarjetasScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Tarjeta ${estado.indiceActual + 1} de ${viewModel.palabras.size}",
+            text = "Tarjeta ${estado.indiceActual + 1} de ${estado.palabras.size}",
             style = MaterialTheme.typography.titleMedium
         )
 
         Text(
             text = "Vocabulario: transporte",
             style = MaterialTheme.typography.headlineSmall
+        )
+
+        Text(
+            text = "Origen de datos: ${estado.origen}",
+            style = MaterialTheme.typography.bodySmall
         )
 
         Card(
@@ -155,7 +174,7 @@ fun TarjetasScreen(
         ) {
             Button(
                 onClick = {
-                    reproducir(palabraActual.turco, Locale("tr", "TR"))
+                    reproducir(palabraActual.turco, Locale.forLanguageTag("tr-TR"))
                 },
                 enabled = ttsListo
             ) {
@@ -164,7 +183,7 @@ fun TarjetasScreen(
 
             Button(
                 onClick = {
-                    reproducir(palabraActual.espanol, Locale("es", "CL"))
+                    reproducir(palabraActual.espanol, Locale.forLanguageTag("es-CL"))
                 },
                 enabled = ttsListo
             ) {
@@ -185,7 +204,7 @@ fun TarjetasScreen(
 
             Button(
                 onClick = { viewModel.siguiente() },
-                enabled = estado.indiceActual < viewModel.palabras.lastIndex
+                enabled = estado.indiceActual < estado.palabras.lastIndex
             ) {
                 Text("Siguiente")
             }

@@ -14,6 +14,7 @@ import com.example.jaqui.ui.screens.MemoriaScreen
 import com.example.jaqui.ui.screens.MenuScreen
 import com.example.jaqui.ui.screens.PostScreen
 import com.example.jaqui.ui.screens.QuizScreen
+import com.example.jaqui.ui.screens.ServiciosScreen
 import com.example.jaqui.ui.screens.TarjetasScreen
 import com.example.jaqui.ui.screens.TraductorScreen
 
@@ -59,6 +60,9 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 },
                 onPostsClick = {
                     navController.navigate("posts")
+                },
+                onServiciosClick = {
+                    navController.navigate("servicios")
                 }
             )
         }
@@ -103,6 +107,10 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 viewModel = viewModel(),
                 onVolver = { navController.popBackStack() }
             )
+        }
+
+        composable("servicios") {
+            ServiciosScreen(viewModel = viewModel())
         }
     }
 }

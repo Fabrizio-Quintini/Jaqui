@@ -17,7 +17,8 @@ fun MenuScreen(modifier: Modifier = Modifier,
                onTarjetasClick:() -> Unit = {},
                onQuizClick:() -> Unit = {},
                onMemoriaClick:() -> Unit = {},
-               onPostsClick:() -> Unit = {}
+               onPostsClick:() -> Unit = {},
+               onServiciosClick:() -> Unit = {}
     ) {
     Column(
         modifier = modifier.fillMaxSize(),
@@ -57,7 +58,13 @@ fun MenuScreen(modifier: Modifier = Modifier,
         Button(
             onClick = onPostsClick
         ) {
-            Text(text = "Ver posts (Demo API)")
+            Text(text = "Ver posts (API pública)")
+        }
+
+        Button(
+            onClick = onServiciosClick
+        ) {
+            Text(text = "Microservicios (demo)")
         }
     }
 }

@@ -16,3 +16,6 @@ local.properties
 .kotlin/
 **/build/
 .idea/
+keystore.properties
+release/
+*.jks
