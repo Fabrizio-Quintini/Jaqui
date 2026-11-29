@@ -33,7 +33,8 @@ fun AppNavigation(modifier: Modifier = Modifier) {
     ) {
         composable("posts") {
             PostScreen(
-                viewModel = viewModel()
+                viewModel = viewModel(),
+                onVolver = { navController.popBackStack() }
             )
         }
 
@@ -97,11 +98,14 @@ fun AppNavigation(modifier: Modifier = Modifier) {
         }
 
         composable("tarjetas") {
-            TarjetasScreen(viewModel = viewModel(factory = factory))
+            TarjetasScreen(
+                viewModel = viewModel(factory = factory),
+                onVolver = { navController.popBackStack() }
+            )
         }
 
         composable("quiz") {
-            QuizScreen()
+            QuizScreen(onVolver = { navController.popBackStack() })
         }
 
         composable("memoria") {

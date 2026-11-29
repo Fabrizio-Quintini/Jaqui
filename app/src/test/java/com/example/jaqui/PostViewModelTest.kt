@@ -37,7 +37,6 @@ class PostViewModelTest {
     fun `viewModel recibe y guarda los posts del repositorio`() =
         runTest(testDispatcher) {
 
-            // Datos ficticios para la prueba
             val postsFalsos = listOf(
                 Post(
                     userId = 1,
@@ -47,21 +46,29 @@ class PostViewModelTest {
                 )
             )
 
-            // Creamos un repositorio simulado
             val repositorioFalso = mockk<PostsRepository>()
+            coEvery { repositorioFalso.getPosts() } returns postsFalsos
 
-            // Indicamos qué datos debe devolver
-            coEvery {
-                repositorioFalso.getPosts()
-            } returns postsFalsos
-
-            // Creamos el ViewModel con el repositorio simulado
             val viewModel = PostViewModel(repositorioFalso)
-
-            // Esperamos que termine la corrutina
             advanceUntilIdle()
 
-            // Comprobamos el resultado
-            viewModel.postList.value shouldBe postsFalsos
+            viewModel.estado.value.cargando shouldBe false
+            viewModel.estado.value.error shouldBe null
+            viewModel.estado.value.posts shouldBe postsFalsos
+        }
+
+    @Test
+    fun `viewModel expone error cuando falla la carga`() =
+        runTest(testDispatcher) {
+
+            val repositorioFalso = mockk<PostsRepository>()
+            coEvery { repositorioFalso.getPosts() } throws RuntimeException("sin red")
+
+            val viewModel = PostViewModel(repositorioFalso)
+            advanceUntilIdle()
+
+            viewModel.estado.value.cargando shouldBe false
+            viewModel.estado.value.posts shouldBe emptyList()
+            (viewModel.estado.value.error != null) shouldBe true
         }
 }
