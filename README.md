@@ -11,7 +11,7 @@ Documentación para la defensa individual del Examen Final Transversal (EFT).
 - **Público objetivo:** estudiantes hispanohablantes que inician en turco y necesitan práctica corta y repetible.
 - **Problemática:** las apps de vocabulario suelen depender de internet, no pronuncian las palabras ni entregan retroalimentación inmediata.
 - **Hipótesis:** combinar juegos cortos, voz del sistema, vibración y persistencia local mejora la práctica autónoma.
-- **Alcance:** una sola Activity, Compose + Material 3, `minSdk 24`, tres juegos, registro/login local, catálogo de 16 palabras incluido, dos APIs externas (traducción y posts) y APK firmado.
+- **Alcance:** una sola Activity, Compose + Material 3, `minSdk 24`, cuatro juegos, registro/login local, catálogo de 16 palabras incluido, dos APIs externas (traducción y posts) y APK firmado.
 - **Fuera de alcance:** backend propio, autenticación con tokens/JWT, sincronización multi-dispositivo y producción (las contraseñas de DataStore se guardan en texto plano; ver §11).
 
 ---
@@ -36,7 +36,7 @@ Repositorios (interfaces + implementaciones)
 - **Patrón:** MVVM. La pantalla solo dibuja el estado; el ViewModel contiene la lógica y el modelo persiste/consume datos.
 - **Estado:** `MutableStateFlow` privado + `StateFlow` público con `asStateFlow()`; actualizaciones atómicas con `update { it.copy(...) }`.
 - **Asincronía:** `viewModelScope.launch`, funciones `suspend`, `Flow` de DataStore.
-- **Navegación:** `NavHost` con rutas `inicio`, `registro`, `login`, `menu`, `tarjetas`, `quiz`, `memoria`, `posts`.
+- **Navegación:** `NavHost` con rutas `inicio`, `registro`, `login`, `menu`, `tarjetas`, `quiz`, `memoria`, `pronunciacion`, `posts`.
 - **Creación de ViewModels:** `JaquiViewModelFactory` crea `TarjetasViewModel` de forma explícita para evitar la reflexión rota en release (el constructor tiene un parámetro opcional).
 
 ### Estructura principal
@@ -44,7 +44,7 @@ Repositorios (interfaces + implementaciones)
 | Ruta | Contenido |
 |---|---|
 | `app/src/main/java/com/example/jaqui/ui/screens/` | Pantallas Compose |
-| `.../viewmodel/` | `Login`, `Formulario`, `Tarjetas`, `Quiz`, `Memoria`, `Post`, `JaquiViewModelFactory` |
+| `.../viewmodel/` | `Login`, `Formulario`, `Tarjetas`, `Quiz`, `Memoria`, `Pronunciacion`, `Post`, `JaquiViewModelFactory` |
 | `.../repository/` | `AuthRepository`, `ContenidoRepository`, `TraduccionRepository`, `PostRepository` |
 | `.../data/remote/` | Retrofit para posts y traducción, DTOs y `ApiConfig` |
 | `.../data/local/` | `JaquiDataStore` |
@@ -58,9 +58,10 @@ Repositorios (interfaces + implementaciones)
 
 | Recurso | Dónde | Uso |
 |---|---|---|
-| `TextToSpeech` | `TarjetasScreen.kt`, `MemoriaScreen.kt` | Pronuncia turco/español; se libera con `shutdown()` en `DisposableEffect` |
+| `TextToSpeech` | `TarjetasScreen.kt`, `MemoriaScreen.kt`, `PronunciacionScreen.kt` | Pronuncia turco/español; se libera con `shutdown()` en `DisposableEffect` |
+| `SpeechRecognizer` | `PronunciacionScreen.kt` | Reconocimiento de voz en `tr-TR` para evaluar pronunciación |
 | `Vibrator` / `VibratorManager` | `MemoriaScreen.kt` | Retroalimentación al acertar/fallar con `VibrationEffect` |
-| `INTERNET`, `VIBRATE` | `AndroidManifest.xml` | Permisos necesarios; las APIs externas usan HTTPS |
+| `INTERNET`, `VIBRATE`, `RECORD_AUDIO` | `AndroidManifest.xml` | Red, vibración y micrófono (runtime permission para micrófono) |
 
 ---
 
@@ -70,7 +71,7 @@ Repositorios (interfaces + implementaciones)
 - **Login:** formato de correo y contraseña obligatoria (`LoginViewModel` + `LoginErrores`).
 - Ambos formularios usan `OutlinedTextField(isError, supportingText)` y limpian el error al volver a escribir.
 - Tras login/registro se usa `popUpTo("inicio") { inclusive = true }` para vaciar el back stack.
-- El estado de los siete ViewModels sobrevive a rotaciones; el quiz fue migrado desde la UI al `QuizViewModel`.
+- El estado de los ViewModels sobrevive a rotaciones; el quiz fue migrado desde la UI al `QuizViewModel`.
 
 ---
 
@@ -108,7 +109,11 @@ Al entrar a Tarjetas, `ContenidoRepository` entrega ese catálogo y guarda una c
 
 ---
 
-## 7. APIs externas
+## 7. Juego de pronunciación (Speech-to-Text)
+
+`PronunciacionScreen` reutiliza el vocabulario incluido: muestra una palabra en turco, permite escuchar la referencia con TTS (`tr-TR`) y captura la voz del usuario con `android.speech.SpeechRecognizer`. El `PronunciacionViewModel` normaliza el texto reconocido y lo compara con el objetivo para dar feedback inmediato, puntaje y avance. `RECORD_AUDIO` se solicita en runtime; si el reconocimiento no está disponible, la pantalla informa el estado sin bloquear la app.
+
+## 8. APIs externas
 
 1. **JSONPlaceholder** (`https://jsonplaceholder.typicode.com/posts`): API pública de demostración consumida mediante `PostRepository`/`PostViewModel` y mostrada en la pantalla "Ver posts (API pública)".
 2. **Traducción turco → español**: la app llama directamente a Google Translate (`https://translate.googleapis.com/translate_a/single`) con MyMemory (`https://api.mymemory.translated.net/get`) como respaldo. `ApiConfig.kt` define ambos clientes Retrofit con timeouts de 10 s.
@@ -125,7 +130,7 @@ Invoke-RestMethod https://jsonplaceholder.typicode.com/posts/1
 
 ---
 
-## 8. Pruebas unitarias
+## 9. Pruebas unitarias
 
 `app/src/test/java/com/example/jaqui/`:
 
@@ -133,9 +138,10 @@ Invoke-RestMethod https://jsonplaceholder.typicode.com/posts/1
 |---|---|
 | `QuizViewModelTest` | acierto/error, segunda respuesta ignorada, avance, reinicio y fin del quiz |
 | `MemoriaViewModelTest` | 20 cartas/10 pares, aciertos, bloqueo tras fallo y victoria |
+| `PronunciacionViewModelTest` | acierto por voz, error, normalización y avance/reinicio |
 | `AuthRepositoryTest` | registro local, correo duplicado, credenciales inválidas y login local |
 | `ContenidoRepositoryTest` | catálogo incluido, caché de DataStore, traducción api-externa y copia local |
-| `PostViewModelTest` | ViewModel recibe los posts del repositorio simulado |
+| `PostViewModelTest` | ViewModel recibe los posts y expone error de carga |
 | `ExampleUnitTest` | prueba base del template |
 
 Stack: JUnit 5 + Vintage, Kotest assertions, MockK y `kotlinx-coroutines-test` con `StandardTestDispatcher`.
@@ -148,7 +154,7 @@ Resultado verificado en este entorno: **20 pruebas, 0 fallos**.
 
 ---
 
-## 9. Compilación y APK firmado
+## 10. Compilación y APK firmado
 
 ```powershell
 .\gradlew.bat assembleDebug      # app\build\outputs\apk\debug\app-debug.apk
@@ -171,14 +177,14 @@ Certificado verificado:
 
 ---
 
-## 10. Matriz de cumplimiento EFT
+## 11. Matriz de cumplimiento EFT
 
 | Criterio | Evidencia |
 |---|---|
 | Diseño visual Material 3 | `ui/theme/Theme.kt`, `MainActivity.kt` (edge-to-edge), pantallas con componentes M3 |
 | Formularios validados | `FormularioViewModel.kt`, `LoginViewModel.kt`, `*Errores.kt` |
-| Navegación fluida | `navigation/AppNavigation.kt` (8 rutas, `popUpTo`) |
-| Gestión de estado | `StateFlow` en los 7 ViewModels + `collectAsState()` |
+| Navegación fluida | `navigation/AppNavigation.kt` (9 rutas, `popUpTo`) |
+| Gestión de estado | `StateFlow` en los ViewModels + `collectAsState()` |
 | Almacenamiento local | `data/local/JaquiDataStore.kt` (3 claves JSON/Int) y `VocabularioTransporte.kt` |
 | Consumo de APIs externas | `data/remote/ApiService.kt` (JSONPlaceholder) y `TraduccionRepository.kt` (Google/MyMemory) |
 | Persistencia local y APIs externas | Catálogo incluido + DataStore para usuarios/palabras + traducción y posts por HTTPS; sin backend propio |
@@ -190,7 +196,7 @@ Certificado verificado:
 
 ---
 
-## 11. Limitaciones y temas para la defensa
+## 12. Limitaciones y temas para la defensa
 
 - El catálogo de vocabulario es fijo (16 palabras incluidas en la app).
 - Las contraseñas de DataStore se guardan en texto plano porque es una demo académica; en producción se usaría hash con sal y HTTPS.
@@ -200,7 +206,7 @@ Certificado verificado:
 
 ---
 
-## 12. Comandos rápidos
+## 13. Comandos rápidos
 
 ```powershell
 .\gradlew.bat test

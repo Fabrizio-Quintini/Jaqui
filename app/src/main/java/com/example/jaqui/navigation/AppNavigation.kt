@@ -15,6 +15,7 @@ import com.example.jaqui.ui.screens.LoginScreen
 import com.example.jaqui.ui.screens.MemoriaScreen
 import com.example.jaqui.ui.screens.MenuScreen
 import com.example.jaqui.ui.screens.PostScreen
+import com.example.jaqui.ui.screens.PronunciacionScreen
 import com.example.jaqui.ui.screens.QuizScreen
 import com.example.jaqui.ui.screens.TarjetasScreen
 import com.example.jaqui.ui.screens.TraductorScreen
@@ -63,6 +64,9 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 onMemoriaClick = {
                     navController.navigate("memoria")
                 },
+                onPronunciacionClick = {
+                    navController.navigate("pronunciacion")
+                },
                 onPostsClick = {
                     navController.navigate("posts")
                 }
@@ -110,6 +114,13 @@ fun AppNavigation(modifier: Modifier = Modifier) {
 
         composable("memoria") {
             MemoriaScreen(
+                viewModel = viewModel(),
+                onVolver = { navController.popBackStack() }
+            )
+        }
+
+        composable("pronunciacion") {
+            PronunciacionScreen(
                 viewModel = viewModel(),
                 onVolver = { navController.popBackStack() }
             )

@@ -17,6 +17,7 @@ fun MenuScreen(modifier: Modifier = Modifier,
                onTarjetasClick:() -> Unit = {},
                onQuizClick:() -> Unit = {},
                onMemoriaClick:() -> Unit = {},
+               onPronunciacionClick:() -> Unit = {},
                onPostsClick:() -> Unit = {}
     ) {
     Column(
@@ -52,6 +53,12 @@ fun MenuScreen(modifier: Modifier = Modifier,
             onClick = onMemoriaClick
         ) {
             Text(text = "Memorice")
+        }
+
+        Button(
+            onClick = onPronunciacionClick
+        ) {
+            Text(text = "Practicar pronunciación")
         }
 
         Button(
