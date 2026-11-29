@@ -1,7 +1,7 @@
 package com.example.jaqui.viewmodel
 
 import android.app.Application
-import android.util.Patterns
+import androidx.core.util.PatternsCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jaqui.data.local.JaquiDataStore
@@ -110,7 +110,7 @@ class FormularioViewModel(
         if (estadoActual.correo.isBlank()) {
             errores = errores.copy(correo = "El correo es obligatorio")
             valido = false
-        } else if (!Patterns.EMAIL_ADDRESS.matcher(estadoActual.correo).matches()) {
+        } else if (!PatternsCompat.EMAIL_ADDRESS.matcher(estadoActual.correo).matches()) {
             errores = errores.copy(correo = "Correo inválido")
             valido = false
         }

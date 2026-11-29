@@ -1,7 +1,8 @@
+
 package com.example.jaqui.viewmodel
 
 import android.app.Application
-import android.util.Patterns
+import androidx.core.util.PatternsCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jaqui.data.local.JaquiDataStore
@@ -12,82 +13,90 @@ import com.example.jaqui.repository.AuthRepositoryImpl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class LoginViewModel(
-    application: Application
+class LoginViewModel @JvmOverloads constructor(
+    application: Application,
+    private val repositorio: AuthRepository = AuthRepositoryImpl(
+        JaquiDataStore(application)
+    )
 ) : AndroidViewModel(application) {
-
-    private val almacenamiento = JaquiDataStore(application)
-    private val repositorio: AuthRepository = AuthRepositoryImpl(almacenamiento)
 
     private val _estado = MutableStateFlow(LoginUiState())
     val estado: StateFlow<LoginUiState> = _estado.asStateFlow()
 
     fun onCorreoChange(correo: String) {
-        _estado.update {
-            it.copy(
-                correo = correo,
-                errores = it.errores.copy(correo = null, general = null)
+        _estado.value = _estado.value.copy(
+            correo = correo,
+            errores = _estado.value.errores.copy(
+                correo = null,
+                general = null
             )
-        }
+        )
     }
 
     fun onPasswordChange(password: String) {
-        _estado.update {
-            it.copy(
-                password = password,
-                errores = it.errores.copy(password = null, general = null)
+        _estado.value = _estado.value.copy(
+            password = password,
+            errores = _estado.value.errores.copy(
+                password = null,
+                general = null
             )
-        }
+        )
     }
 
     fun iniciarSesion(onExitoso: () -> Unit) {
         if (!validarFormulario()) return
 
         val correo = _estado.value.correo.trim().lowercase()
+        val password = _estado.value.password
 
         viewModelScope.launch {
-            val resultado = repositorio.verificarCredenciales(
-                correo = correo,
-                password = _estado.value.password
-            )
-
-            resultado
-                .onSuccess { onExitoso() }
+            repositorio.verificarCredenciales(correo, password)
+                .onSuccess {
+                    _estado.value = _estado.value.copy(
+                        errores = LoginErrores()
+                    )
+                    onExitoso()
+                }
                 .onFailure { error ->
-                    _estado.update {
-                        it.copy(
-                            errores = it.errores.copy(
-                                general = error.message
-                                    ?: "El correo o la contraseña no coinciden con ninguna cuenta"
-                            )
+                    _estado.value = _estado.value.copy(
+                        errores = _estado.value.errores.copy(
+                            general = error.message
+                                ?: "No se pudo iniciar sesión."
                         )
-                    }
+                    )
                 }
         }
     }
 
     private fun validarFormulario(): Boolean {
-        var valido = true
-        var errores = LoginErrores()
-        val estadoActual = _estado.value
+        val actual = _estado.value
 
-        if (estadoActual.correo.isBlank()) {
-            errores = errores.copy(correo = "El correo es obligatorio")
-            valido = false
-        } else if (!Patterns.EMAIL_ADDRESS.matcher(estadoActual.correo).matches()) {
-            errores = errores.copy(correo = "Correo inválido")
-            valido = false
+        var errorCorreo: String? = null
+        var errorPassword: String? = null
+
+        if (actual.correo.isBlank()) {
+            errorCorreo = "El correo es obligatorio"
+        } else if (
+            !PatternsCompat.EMAIL_ADDRESS.matcher(
+                actual.correo.trim()
+            ).matches()
+        ) {
+            errorCorreo = "Correo inválido"
         }
 
-        if (estadoActual.password.isBlank()) {
-            errores = errores.copy(password = "La contraseña es obligatoria")
-            valido = false
+        if (actual.password.isBlank()) {
+            errorPassword = "La contraseña es obligatoria"
         }
 
-        _estado.update { it.copy(errores = errores) }
-        return valido
+        _estado.value = actual.copy(
+            errores = LoginErrores(
+                correo = errorCorreo,
+                password = errorPassword
+            )
+        )
+
+        return errorCorreo == null && errorPassword == null
     }
 }
