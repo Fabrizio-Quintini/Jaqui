@@ -1,4 +1,4 @@
-> **Nota:** esta guía describe la base de la Experiencia 2 (MVVM, DataStore, navegación y validaciones). La documentación actual del proyecto, incluida la integración con microservicios, APIs, pruebas y APK firmado, está en [`../README.md`](../README.md).
+> **Nota:** esta guía describe la base de la Experiencia 2 (MVVM, DataStore, navegación y validaciones). La documentación actual del proyecto, incluida la persistencia local, las APIs externas, las pruebas y el APK firmado, está en [`../README.md`](../README.md).
 
 # Guía de Estudio — Proyecto Jaqui: Métodos, Arquitectura y DataStore
 

@@ -119,8 +119,8 @@ fun TarjetasScreen(
         )
 
         Text(
-            text = if (estado.origen.startsWith("microservicio")) {
-                "Contenido en línea"
+            text = if (estado.origen == "vocabulario incluido") {
+                "Vocabulario incluido · funciona sin internet"
             } else {
                 "Contenido guardado (sin conexión)"
             },

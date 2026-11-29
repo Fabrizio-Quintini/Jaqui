@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jaqui.data.local.JaquiDataStore
-import com.example.jaqui.data.remote.ApiConfig
 import com.example.jaqui.model.TarjetasUiState
 import com.example.jaqui.repository.ContenidoRepository
 import com.example.jaqui.repository.ContenidoRepositoryImpl
@@ -18,7 +17,6 @@ import kotlinx.coroutines.launch
 class TarjetasViewModel(
     application: Application,
     private val repository: ContenidoRepository = ContenidoRepositoryImpl(
-        ApiConfig.contenidoApi,
         JaquiDataStore(application)
     )
 ) : AndroidViewModel(application) {

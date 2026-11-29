@@ -5,7 +5,6 @@ import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jaqui.data.local.JaquiDataStore
-import com.example.jaqui.data.remote.ApiConfig
 import com.example.jaqui.model.LoginErrores
 import com.example.jaqui.model.LoginUiState
 import com.example.jaqui.repository.AuthRepository
@@ -21,10 +20,7 @@ class LoginViewModel(
 ) : AndroidViewModel(application) {
 
     private val almacenamiento = JaquiDataStore(application)
-    private val repositorio: AuthRepository = AuthRepositoryImpl(
-        ApiConfig.authApi,
-        almacenamiento
-    )
+    private val repositorio: AuthRepository = AuthRepositoryImpl(almacenamiento)
 
     private val _estado = MutableStateFlow(LoginUiState())
     val estado: StateFlow<LoginUiState> = _estado.asStateFlow()

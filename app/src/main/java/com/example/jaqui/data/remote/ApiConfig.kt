@@ -5,12 +5,11 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
+/**
+ * Clientes HTTPS para las únicas APIs externas que consume la app.
+ * Ya no hay URLs locales: el vocabulario y los usuarios viven dentro del dispositivo.
+ */
 object ApiConfig {
-
-    // 10.0.2.2 es el host vista desde el emulador de Android.
-    // Para un dispositivo físico, reemplazar por la IP de la PC en la misma red.
-    const val AUTH_BASE_URL = "http://10.0.2.2:8080/"
-    const val CONTENIDO_BASE_URL = "http://10.0.2.2:8081/"
 
     private val cliente: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -26,11 +25,11 @@ object ApiConfig {
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
-    val authApi: AuthApiService by lazy {
-        retrofit(AUTH_BASE_URL).create(AuthApiService::class.java)
+    val googleTranslateApi: GoogleTranslateApiService by lazy {
+        retrofit("https://translate.googleapis.com/").create(GoogleTranslateApiService::class.java)
     }
 
-    val contenidoApi: ContenidoApiService by lazy {
-        retrofit(CONTENIDO_BASE_URL).create(ContenidoApiService::class.java)
+    val myMemoryApi: MyMemoryApiService by lazy {
+        retrofit("https://api.mymemory.translated.net/").create(MyMemoryApiService::class.java)
     }
 }

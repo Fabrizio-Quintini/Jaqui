@@ -1,6 +1,6 @@
 # Guía de entendimiento técnico — Jaqui
 
-Esta guía explica **qué código se integró, dónde está, cómo funcionan las APIs, cómo se prueba y cómo se defiende**. complementa el [`README.md`](../README.md) y el [`defensa.md`](defensa.md).
+Esta guía explica **qué código se integró, dónde está, cómo funcionan las APIs, cómo se prueba y cómo se defiende**. Complementa el [`README.md`](../README.md) y el [`defensa.md`](defensa.md).
 
 ---
 
@@ -9,49 +9,48 @@ Esta guía explica **qué código se integró, dónde está, cómo funcionan las
 ```
 Jaqui/
 ├─ app/src/main/java/com/example/jaqui/
-│  ├─ MainActivity.kt                  → Activity única, permiso de red local, tema + Scaffold
+│  ├─ MainActivity.kt                  → Activity única, tema + Scaffold
 │  ├─ navigation/AppNavigation.kt      → NavHost con 8 rutas
 │  ├─ ui/screens/                      → Traductor, Login, Formulario, Menu,
 │  │                                     Tarjetas, Quiz, Memoria, Post
 │  ├─ viewmodel/                       → lógica + StateFlow (7 ViewModels) + JaquiViewModelFactory
 │  ├─ repository/                      → interfaces + implementaciones
+│  │   ├─ AuthRepository               → usuarios en DataStore
+│  │   ├─ ContenidoRepository          → catálogo incluido + caché DataStore
+│  │   ├─ TraduccionRepository         → Google Translate → MyMemory → copia local
+│  │   └─ PostRepository               → JSONPlaceholder
 │  ├─ data/remote/
-│  │   ├─ ApiConfig.kt                 → URLs, OkHttp, Retrofit
+│  │   ├─ ApiConfig.kt                 → OkHttp + Retrofit (solo HTTPS externo)
 │  │   ├─ ApiService.kt                → JSONPlaceholder
-│  │   ├─ AuthApiService.kt            → auth-service
-│  │   ├─ ContenidoApiService.kt       → contenido-service
-│  │   └─ dto/ApiDtos.kt               → clases que mapean JSON
-│  ├─ data/local/JaquiDataStore.kt     → persistencia local
+│  │   ├─ TraduccionApiService.kt      → Google Translate y MyMemory
+│  │   └─ dto/ApiDtos.kt               → DTOs de traducción
+│  ├─ data/local/JaquiDataStore.kt     → persistencia local (usuarios, índice, caché)
 │  ├─ data/model/Post.kt
-│  └─ model/                           → UiState, Palabra, vocabularios
+│  └─ model/                           → UiState, Palabra, VocabularioTransporte (15 palabras)
+│  ├─ AndroidManifest.xml              → INTERNET y VIBRATE (nada de red local)
 ├─ app/src/test/java/com/example/jaqui/ → 6 clases de pruebas
-├─ app/src/main/res/xml/network_security_config.xml
-├─ backend/
-│  ├─ auth-service/server.js           → microservicio :8080
-│  ├─ contenido-service/server.js      → microservicio :8081
-│  ├─ shared/db.js                     → apertura de SQLite
-│  ├─ shared/http.js                   → respuestas JSON + CORS
-│  └─ README.md
-├─ docs/                               → esta guía, guías de estudio y guion de defensa
+├─ docs/                               → esta guía, guías de estudio y guiones
 ├─ README.md                           → documentación técnica principal
 └─ release/ + keystore.properties      → firma (excluidos de Git)
 ```
+
+> Ya no existe `backend/`: la directiva fue **no hacer servidores propios**. El antiguo `auth-service` y `contenido-service` se eliminaron y sus datos se incorporaron a la app.
 
 ---
 
 ## 2. Flujo completo de la app
 
-1. `MainActivity` llama a `setContent { JaquiTheme { Scaffold { AppNavigation() } } }`.
+1. `MainActivity` llama a `setContent { JaquiTheme { Scaffold { AppNavigation() } } }`. No pide permisos en runtime.
 2. `AppNavigation` define un `NavHost`. La ruta inicial es `inicio` → `TraductorScreen`.
 3. Desde inicio puedes entrar como invitado, registrarte o iniciar sesión.
-4. **Registro:** `FormularioScreen` → `FormularioViewModel.validarFormulario()` → `AuthRepository.registrar()` → Retrofit `POST /register` al `auth-service` → guarda en SQLite con `scrypt` → guarda copia en DataStore → callback `onRegistroExitoso` → navega a `menu`.
-5. **Login:** igual pero `POST /login`. Si el servicio responde `401` → error. Si no hay red → `verificarCredenciales()` local en DataStore.
-6. **Menú:** botones para tarjetas, quiz, memoria y posts. No hay pantalla de diagnóstico de microservicios.
-7. **Tarjetas:** `JaquiViewModelFactory` crea `TarjetasViewModel`; pide palabras a `ContenidoRepository` → `GET /palabras` al `contenido-service` → SQLite → JSON → DTOs → `Palabra` → `StateFlow` → pantalla. Muestra **Contenido en línea**; si falla, usa caché de DataStore y muestra **Contenido guardado (sin conexión)**.
-8. **Quiz:** usa el vocabulario local del paquete `model/`; genera 3 opciones, controla puntaje, mensaje, avance y reinicio. La conexión con microservicios se demuestra en tarjetas y autenticación, y por terminal.
+4. **Registro:** `FormularioScreen` → `FormularioViewModel.validarFormulario()` → `AuthRepository.registrar()` → `usuarioExiste()` en DataStore → `guardarUsuario()` → `onRegistroExitoso` → navega a `menu`.
+5. **Login:** mismas validaciones → `AuthRepository.verificarCredenciales()` lee el JSON de usuarios en DataStore. Si las credenciales no coinciden, error general.
+6. **Menú:** botones para tarjetas, quiz, memoria y posts.
+7. **Tarjetas:** `JaquiViewModelFactory` crea `TarjetasViewModel`; pide palabras a `ContenidoRepository` → lee `VocabularioTransporte` (15 palabras incluidas) → guarda copia en DataStore → `StateFlow` → pantalla con **"Vocabulario incluido · funciona sin internet"**. Si falla la escritura, lee la copia y muestra **"Contenido guardado (sin conexión)"**.
+8. **Quiz:** usa el mismo vocabulario incluido; genera 3 opciones, controla puntaje, mensaje, avance y reinicio.
 9. **Memoria:** 20 cartas mezcladas, 10 pares, aciertos, bloqueo de 900 ms tras un fallo, cronómetro, vibración y TTS.
 10. **Posts:** `PostViewModel` → `PostRepository` → `GET /posts` a JSONPlaceholder.
-11. **Microservicios en demo:** se ejecutan desde PowerShell con `Invoke-RestMethod` contra `/health`, `/palabras`, `/traduccion` y `/login`; el código se recorre en `ApiConfig.kt`, `AuthRepository.kt` y `ContenidoRepository.kt`.
+11. **Traducción:** `TraduccionRepository` intenta Google Translate, luego MyMemory y, sin red, devuelve la copia incluida con `fuente: copia-local`. No está en una pantalla: se demuestra por terminal y en tests.
 
 ---
 
@@ -62,67 +61,61 @@ Jaqui/
 Retrofit convierte una interfaz Kotlin en una implementación HTTP:
 
 ```kotlin
-@GET("palabras")
-suspend fun getPalabras(): Response<List<PalabraRemote>>
+@GET("translate_a/single")
+suspend fun traducir(
+    @Query("client") client: String = "gtx",
+    @Query("sl") sl: String = "tr",
+    @Query("tl") tl: String = "es",
+    @Query("dt") dt: String = "t",
+    @Query("q") texto: String
+): Response<JsonElement>
 ```
 
-- `@GET`, `@POST`, `@Body`, `@Query` indican método, ruta y parámetros.
+- `@GET`, `@Query` indican método y parámetros.
 - `suspend` hace que la llamada no bloquee el hilo principal (coroutines).
 - `Response<T>` permite leer `isSuccessful`, `code()` y `body()`.
-- `GsonConverterFactory` transforma JSON ↔ data classes. Las data class tienen `@Keep` para que R8 no las elimine en release.
-- `ApiConfig` crea un `OkHttpClient` con timeouts de 10 s y caída controlada al fallback si el servicio está apagado.
-- Las URLs base terminan en `/` y apuntan a `10.0.2.2` porque ese es el host visto desde el emulador. Android 17 (API 37) bloquea TCP hacia esa IP sin `ACCESS_LOCAL_NETWORK`, por eso `MainActivity` pide el permiso en runtime.
-
-### Microservicios (lado backend)
-
-No usamos Express ni frameworks: Node 24 trae `node:http`, `fetch` y `node:sqlite`.
-
-- `shared/http.js`: escribe respuestas JSON, lee el body de peticiones POST y responde a `OPTIONS` (CORS).
-- `shared/db.js`: abre un archivo SQLite y crea las tablas con `CREATE TABLE IF NOT EXISTS`.
-
-**`auth-service` (`backend/auth-service/server.js`, puerto 8080):**
-
-- `GET /health` → comprobación.
-- `POST /register` → valida, hashea con `scrypt` + sal y guarda en `auth.db`.
-- `POST /login` → compara con `timingSafeEqual`.
-
-**`contenido-service` (`backend/contenido-service/server.js`, puerto 8081):**
-
-- Siembra 15 palabras en `contenido.db`.
-- `GET /palabras` → devuelve la lista.
-- `GET /traduccion?turco=Kitap` → si existe en SQLite devuelve `fuente: "base de datos"`; con `forzar=1` llama a la API externa, actualiza la BD y devuelve `fuente: "api-externa"` y `proveedor`.
-- Si fallan las APIs externas, devuelve la copia local con `fuente: "copia-local"` y un `aviso`.
+- `GsonConverterFactory` transforma JSON ↔ data classes; las data class tienen `@Keep` para que R8 no las elimine en release.
+- `ApiConfig` crea un `OkHttpClient` con timeouts de 10 s y dos clientes: `googleTranslateApi` y `myMemoryApi`. Las URLs son HTTPS puras.
+- `RetrofitInstance` aparte apunta a JSONPlaceholder para los posts.
 
 ### API externa de traducción
 
-Dentro de `contenido-service`:
+`TraduccionRepositoryImpl` hace tres intentos en este orden:
 
-1. Intenta Google Translate: `translate.googleapis.com/translate_a/single?client=gtx&sl=tr&tl=es&dt=t&q=...`. La traducción está en `datos[0][0][0]`.
-2. Si falla, usa MyMemory: `api.mymemory.translated.net/get?q=...&langpair=tr|es`, leyendo `responseData.translatedText`.
-3. El proveedor usado se devuelve en el campo `proveedor` para poder demostrarlo por terminal con `Invoke-RestMethod "http://localhost:8081/traduccion?turco=Kitap&forzar=1"`.
+1. **Google Translate:** `translate.googleapis.com/translate_a/single?client=gtx&sl=tr&tl=es&dt=t&q=...`. La respuesta es un arreglo anidado; el texto está en `datos[0][0][0]`. Se expone como `proveedor: google-translate`.
+2. **MyMemory:** `api.mymemory.translated.net/get?q=...&langpair=tr|es`, leyendo `responseData.translatedText`. Se expone como `proveedor: mymemory`.
+3. **Sin red:** `VocabularioTransporte.buscar(turco)` devuelve la copia incluida; se marca `fuente: copia-local` y un `aviso`.
 
-`network_security_config.xml` permite HTTP claro solo hacia `10.0.2.2`, `127.0.0.1` y `localhost`. En un dispositivo físico hay que cambiar las URLs por la IP real de la PC.
+Todos los caminos devuelven `Result.success`: una traducción fallida nunca rompe la app. Es un endpoint público no oficial, por eso existe el respaldo.
+
+### API pública de posts
+
+`ApiService.getPosts()` → `GET https://jsonplaceholder.typicode.com/posts`. Es una API de demostración, sin autenticación. Si falla, `PostRepository` devuelve un `Result.failure` y la pantalla muestra el error.
+
+### Permisos
+
+El manifiesto solo declara `INTERNET` y `VIBRATE`. Se eliminaron `ACCESS_LOCAL_NETWORK` y `network_security_config.xml` porque ya no hay HTTP claro ni direcciones `10.0.2.2`.
 
 ---
 
-## 4. Repositorios y fallback
+## 4. Repositorios y fuentes de datos
 
 Cada repositorio tiene una **interfaz** y una **implementación**:
 
 - `AuthRepository` / `AuthRepositoryImpl`
 - `ContenidoRepository` / `ContenidoRepositoryImpl`
-- `PostsRepository` / `PostRepository`
+- `TraduccionRepository` / `TraduccionRepositoryImpl`
+- `PostRepository` / `PostRepositoryImpl`
 
 ¿Por qué una interfaz? Para que el ViewModel reciba un objeto inyectable y las pruebas puedan pasar un fake/mock sin red.
 
-El patrón de fallback es siempre el mismo:
+Los repositorios ya no siguen un patrón "remoto primero, local de respaldo" para el contenido:
 
 ```
-try {
-  llamada Retrofit al microservicio
-  si éxito → Result.success(datos)
-  si falla → leer DataStore / vocabulario local → Result.success(datos locales)
-} catch { ... }
+Auth:        DataStore → Result<String>
+Contenido:   VocabularioTransporte → DataStore → Result<PalabrasResultado>
+Traducción:  Google → MyMemory → copia incluida → Result<TraduccionResponse>
+Posts:       JSONPlaceholder → Result<List<Post>>
 ```
 
 En Kotlin se usa `Result<T>` con `onSuccess`, `onFailure`, `getOrThrow()` y `getOrNull()`.
@@ -135,7 +128,7 @@ En Kotlin se usa `Result<T>` con `onSuccess`, `onFailure`, `getOrThrow()` y `get
 - `collectAsState()` convierte el `StateFlow` en estado de Compose y provoca recomposición.
 - `update { it.copy(...) }` actualiza de forma atómica e inmutable.
 - `viewModelScope.launch` cancela coroutines automáticamente al destruir el ViewModel.
-- `TarjetasUiState` tiene `palabras`, `origen`, `cargando`, `indiceActual` y `mostrarEspanol`. Por eso la pantalla puede mostrar "Cargando..." y luego el origen real de los datos.
+- `TarjetasUiState` tiene `palabras`, `origen`, `cargando`, `indiceActual` y `mostrarEspanol`. Por eso la pantalla puede mostrar "Cargando...", el origen de los datos y la etiqueta correcta.
 
 ---
 
@@ -166,7 +159,7 @@ En Kotlin se usa `Result<T>` con `onSuccess`, `onFailure`, `getOrThrow()` y `get
 
 - `usuarios`: String JSON con todos los usuarios (porque las claves de DataStore deben conocerse en tiempo de compilación).
 - `indice_tarjeta`: Int.
-- `palabras_cache`: String JSON con el vocabulario del microservicio.
+- `palabras_cache`: String JSON con el vocabulario incluido.
 
 Lectura reactiva con `data.map {}`, lectura puntual con `first()`, escritura atómica con `edit {}`. Ventaja sobre SharedPreferences: asíncrono, no bloquea el hilo principal y usa Flows.
 
@@ -178,8 +171,8 @@ Lectura reactiva con `data.map {}`, lectura puntual con `first()`, escritura at�
 |---|---|---|
 | `QuizViewModelTest` | 6 | aciertos, errores, segunda respuesta ignorada, avance, reinicio, final |
 | `MemoriaViewModelTest` | 4 | 20 cartas, pares, bloqueo y victoria |
-| `AuthRepositoryTest` | 4 | registro remoto, duplicado, credenciales inválidas, fallback |
-| `ContenidoRepositoryTest` | 4 | palabras desde microservicio, caché, traducción, error sin conexión |
+| `AuthRepositoryTest` | 4 | registro local, duplicado, credenciales inválidas, login local |
+| `ContenidoRepositoryTest` | 4 | catálogo incluido, caché de DataStore, traducción api-externa, copia local |
 | `PostViewModelTest` | 1 | ViewModel recibe posts de un repositorio simulado |
 | `ExampleUnitTest` | 1 | prueba base |
 
@@ -214,10 +207,10 @@ Las pruebas se guardan en `app/build/test-results/testDebugUnitTest/*.xml`.
 | Kotlin, Jetpack Compose, Material 3 | UI declarativa y tema |
 | Gradle + AGP + wrapper | build, test, firma |
 | Coroutines + Flow + StateFlow | asincronía y estado |
-| Retrofit + Gson + OkHttp | consumo HTTP |
+| Retrofit + Gson + OkHttp | consumo HTTP de APIs externas |
 | DataStore Preferences | persistencia local |
-| Node 24, `node:http`, `node:sqlite` | microservicios y BD |
-| Google Translate / MyMemory | API externa |
+| JSON (org.json) | guardar usuarios y caché en una sola clave |
+| Google Translate / MyMemory / JSONPlaceholder | APIs externas |
 | JUnit 5, Kotest, MockK, coroutines-test | pruebas |
 | `keytool` / `apksigner` | generar y verificar firma |
 
@@ -225,14 +218,15 @@ Las pruebas se guardan en `app/build/test-results/testDebugUnitTest/*.xml`.
 
 ## 12. Cómo contarlo en 3 minutos (hilo conductor)
 
-> "Tenemos una app para aprender turco que nace de una necesidad real: práctica corta, sin internet y con pronunciación. La Experiencia 2 la resolvimos con Compose, Material 3, formularios validados, navegación, ViewModels y DataStore. En la Experiencia 3 añadimos recursos nativos —TTS y vibración—, dos microservicios propios —autenticación y contenidos—, una API externa de traducción, pruebas unitarias de la lógica de negocio y un APK firmado. Todo funciona con fallback: si los servicios no responden, la app usa la caché local y sigue siendo útil."
+> "Tenemos una app para aprender turco que nace de una necesidad real: práctica corta, sin internet y con pronunciación. La Experiencia 2 la resolvimos con Compose, Material 3, formularios validados, navegación, ViewModels y DataStore. En la Experiencia 3 añadimos recursos nativos —TTS y vibración—, un catálogo de 15 palabras incluido, traducción y posts desde APIs externas reales, pruebas unitarias de la lógica de negocio y un APK firmado. Según la indicación del docente no hay servidores propios: por eso el contenido es local y la demo arranca sin terminales. Si no hay red, la app sigue siendo útil; solo la traducción cae a la copia incluida."
 
 ---
 
 ## 13. Limitaciones que conviene decir antes de que pregunten
 
-- El quiz usa vocabulario local; la conexión con microservicios se demuestra en tarjetas, auth y por terminal.
-- El fallback local guarda contraseñas en texto plano; el microservicio ya usa `scrypt` + sal.
-- El endpoint de Google Translate es público no oficial; por eso existe el respaldo MyMemory.
-- `10.0.2.2` funciona en emulador; en dispositivo físico se cambia la IP. Con API 37 hay que conceder `ACCESS_LOCAL_NETWORK`; si se rechaza, las tarjetas funcionan con DataStore.
+- El catálogo de vocabulario es fijo (15 palabras incluidas en la app).
+- Las contraseñas de DataStore se guardan en texto plano porque es una demo académica; en producción se usaría hash con sal y HTTPS.
+- La API de Google Translate es un endpoint público no oficial; por eso existe el respaldo MyMemory y la copia local.
+- No hay sincronización entre dispositivos ni backend: cada instalación conserva sus propios datos.
+- Los posts y la traducción online necesitan internet; el resto de la app funciona sin él.
 - La presentación PPT debe estar actualizada con nombres, roles y la matriz EFT.

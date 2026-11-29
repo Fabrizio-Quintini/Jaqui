@@ -1,8 +1,6 @@
 package com.example.jaqui
 
 import com.example.jaqui.data.local.JaquiDataStore
-import com.example.jaqui.data.remote.AuthApiService
-import com.example.jaqui.data.remote.dto.CuentaResponse
 import com.example.jaqui.repository.AuthRepositoryImpl
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -11,33 +9,26 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import retrofit2.Response
-import java.io.IOException
 
 class AuthRepositoryTest {
 
-    private val api = mockk<AuthApiService>()
     private val almacenamiento = mockk<JaquiDataStore>(relaxed = true)
-    private val repositorio = AuthRepositoryImpl(api, almacenamiento)
+    private val repositorio = AuthRepositoryImpl(almacenamiento)
 
     @Test
-    fun `registro remoto exitoso replica usuario en DataStore`() = runTest {
-        coEvery { api.register(any()) } returns Response.success(
-            CuentaResponse("ana@correo.com", "Ana", "Usuario registrado")
-        )
+    fun `registro local guarda el usuario en DataStore`() = runTest {
+        coEvery { almacenamiento.usuarioExiste("ana@correo.com") } returns false
+        coEvery { almacenamiento.guardarUsuario(any(), any(), any()) } returns Unit
 
         val resultado = repositorio.registrar("Ana", "ana@correo.com", "12345678").getOrThrow()
 
-        assertEquals("microservicio auth-service", resultado)
+        assertEquals("almacenamiento local", resultado)
         coVerify { almacenamiento.guardarUsuario("Ana", "ana@correo.com", "12345678") }
     }
 
     @Test
     fun `correo duplicado devuelve error`() = runTest {
-        val respuesta = mockk<Response<CuentaResponse>>(relaxed = true)
-        coEvery { respuesta.isSuccessful } returns false
-        coEvery { respuesta.code() } returns 409
-        coEvery { api.register(any()) } returns respuesta
+        coEvery { almacenamiento.usuarioExiste("ana@correo.com") } returns true
 
         val resultado = repositorio.registrar("Ana", "ana@correo.com", "12345678")
 
@@ -47,10 +38,7 @@ class AuthRepositoryTest {
 
     @Test
     fun `credenciales invalidas devuelven error`() = runTest {
-        val respuesta = mockk<Response<CuentaResponse>>(relaxed = true)
-        coEvery { respuesta.isSuccessful } returns false
-        coEvery { respuesta.code() } returns 401
-        coEvery { api.login(any()) } returns respuesta
+        coEvery { almacenamiento.verificarCredenciales("ana@correo.com", "mal Password") } returns false
 
         val resultado = repositorio.verificarCredenciales("ana@correo.com", "mal Password")
 
@@ -58,12 +46,11 @@ class AuthRepositoryTest {
     }
 
     @Test
-    fun `sin microservicio hace fallback a almacenamiento local`() = runTest {
-        coEvery { api.login(any()) } throws IOException("sin red")
-        coEvery { almacenamiento.verificarCredenciales(any(), any()) } returns true
+    fun `login local correcto devuelve exito`() = runTest {
+        coEvery { almacenamiento.verificarCredenciales("ana@correo.com", "12345678") } returns true
 
         val resultado = repositorio.verificarCredenciales("ana@correo.com", "12345678").getOrThrow()
 
-        assertEquals("almacenamiento local (fallback)", resultado)
+        assertEquals("almacenamiento local", resultado)
     }
 }

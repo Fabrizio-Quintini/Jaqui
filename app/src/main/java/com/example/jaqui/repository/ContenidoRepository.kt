@@ -1,7 +1,7 @@
 package com.example.jaqui.repository
 
 import com.example.jaqui.data.local.JaquiDataStore
-import com.example.jaqui.data.remote.ContenidoApiService
+import com.example.jaqui.data.remote.ApiConfig
 import com.example.jaqui.data.remote.dto.TraduccionResponse
 import com.example.jaqui.model.Palabra
 import com.example.jaqui.model.VocabularioTransporte
@@ -16,48 +16,32 @@ interface ContenidoRepository {
     suspend fun obtenerTraduccion(turco: String): Result<TraduccionResponse>
 }
 
+/**
+ * El vocabulario incluido es la fuente principal. DataStore conserva una copia
+ * para el caso, poco probable, de que fallara la escritura del catálogo.
+ */
 class ContenidoRepositoryImpl(
-    private val api: ContenidoApiService,
-    private val almacenamiento: JaquiDataStore
+    private val almacenamiento: JaquiDataStore,
+    private val traduccion: TraduccionRepository = TraduccionRepositoryImpl(
+        ApiConfig.googleTranslateApi,
+        ApiConfig.myMemoryApi
+    )
 ) : ContenidoRepository {
 
     override suspend fun obtenerPalabras(): Result<PalabrasResultado> = try {
-        val respuesta = api.getPalabras()
-        val cuerpo = respuesta.body()
-
-        if (respuesta.isSuccessful && !cuerpo.isNullOrEmpty()) {
-            val palabras = cuerpo.map { Palabra(it.imagen, it.turco, it.espanol) }
-            almacenamiento.guardarPalabras(palabras)
-            Result.success(PalabrasResultado(palabras, "microservicio contenido-service"))
-        } else {
-            Result.success(fallbackLocal())
-        }
+        val palabras = VocabularioTransporte.palabras
+        almacenamiento.guardarPalabras(palabras)
+        Result.success(PalabrasResultado(palabras, "vocabulario incluido"))
     } catch (e: Exception) {
-        Result.success(fallbackLocal())
-    }
-
-    override suspend fun obtenerTraduccion(turco: String): Result<TraduccionResponse> = try {
-        val respuesta = api.getTraduccion(turco)
-        val cuerpo = respuesta.body()
-
-        if (respuesta.isSuccessful && cuerpo != null) {
-            Result.success(cuerpo)
-        } else {
-            Result.failure(IllegalStateException("No se pudo traducir \"$turco\""))
-        }
-    } catch (e: Exception) {
-        Result.failure(e)
-    }
-
-    private suspend fun fallbackLocal(): PalabrasResultado {
         val cache = almacenamiento.obtenerPalabrasCache()
-        return if (cache.isNotEmpty()) {
-            PalabrasResultado(cache, "caché DataStore (sin conexión)")
-        } else {
+        Result.success(
             PalabrasResultado(
-                VocabularioTransporte.palabras,
-                "vocabulario local (sin conexión)"
+                cache.ifEmpty { VocabularioTransporte.palabras },
+                "caché DataStore (sin conexión)"
             )
-        }
+        )
     }
+
+    override suspend fun obtenerTraduccion(turco: String): Result<TraduccionResponse> =
+        traduccion.obtenerTraduccion(turco)
 }

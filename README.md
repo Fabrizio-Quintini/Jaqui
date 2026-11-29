@@ -11,8 +11,8 @@ Documentación para la defensa individual del Examen Final Transversal (EFT).
 - **Público objetivo:** estudiantes hispanohablantes que inician en turco y necesitan práctica corta y repetible.
 - **Problemática:** las apps de vocabulario suelen depender de internet, no pronuncian las palabras ni entregan retroalimentación inmediata.
 - **Hipótesis:** combinar juegos cortos, voz del sistema, vibración y persistencia local mejora la práctica autónoma.
-- **Alcance:** una sola Activity, Compose + Material 3, `minSdk 24`, tres juegos, registro/login local y remoto, dos microservicios propios, consumo de API pública y APK firmado.
-- **Fuera de alcance:** autenticación con tokens/JWT, sincronización multi-dispositivo, producción (las contraseñas del fallback local se guardan en texto plano; ver §10).
+- **Alcance:** una sola Activity, Compose + Material 3, `minSdk 24`, tres juegos, registro/login local, catálogo de 15 palabras incluido, dos APIs externas (traducción y posts) y APK firmado.
+- **Fuera de alcance:** backend propio, autenticación con tokens/JWT, sincronización multi-dispositivo y producción (las contraseñas de DataStore se guardan en texto plano; ver §11).
 
 ---
 
@@ -25,11 +25,12 @@ View (Compose)
 ViewModel (StateFlow + coroutines)
    ▼
 Repositorios (interfaces + implementaciones)
-   ├── AuthRepository ──────► auth-service :8080 ──► SQLite usuarios
-   ├── ContenidoRepository ─► contenido-service :8081 ─► SQLite palabras
-   │                                  └──► API externa (Google Translate / MyMemory)
-   ├── PostRepository ──────► API pública JSONPlaceholder
-   └── JaquiDataStore ──────► preferencias (usuarios, índice, caché de palabras)
+   ├── AuthRepository ────────► JaquiDataStore (usuarios)
+   ├── ContenidoRepository ──► VocabularioTransporte (15 palabras)
+   │                           └──► JaquiDataStore (caché)
+   ├── TraduccionRepository ─► Google Translate ─► MyMemory ─► copia local
+   ├── PostRepository ───────► API pública JSONPlaceholder
+   └── JaquiDataStore ───────► preferencias (usuarios, índice, caché)
 ```
 
 - **Patrón:** MVVM. La pantalla solo dibuja el estado; el ViewModel contiene la lógica y el modelo persiste/consume datos.
@@ -44,12 +45,11 @@ Repositorios (interfaces + implementaciones)
 |---|---|
 | `app/src/main/java/com/example/jaqui/ui/screens/` | Pantallas Compose |
 | `.../viewmodel/` | `Login`, `Formulario`, `Tarjetas`, `Quiz`, `Memoria`, `Post`, `JaquiViewModelFactory` |
-| `.../repository/` | Interfaces e implementaciones de repositorios |
-| `.../data/remote/` | Retrofit, DTOs y `ApiConfig` |
+| `.../repository/` | `AuthRepository`, `ContenidoRepository`, `TraduccionRepository`, `PostRepository` |
+| `.../data/remote/` | Retrofit para posts y traducción, DTOs y `ApiConfig` |
 | `.../data/local/` | `JaquiDataStore` |
-| `.../model/` | `UiState`, vocabulary y modelos |
-| `backend/` | Los dos microservicios Node |
-| `docs/` | Guías de estudio de las Experiencias 2 y 3 |
+| `.../model/` | `UiState`, `VocabularioTransporte` y modelos |
+| `docs/` | Guías de estudio, defensa y guiones de demo/presentación |
 | `app/src/test/` | Pruebas unitarias locales |
 
 ---
@@ -60,8 +60,7 @@ Repositorios (interfaces + implementaciones)
 |---|---|---|
 | `TextToSpeech` | `TarjetasScreen.kt`, `MemoriaScreen.kt` | Pronuncia turco/español; se libera con `shutdown()` en `DisposableEffect` |
 | `Vibrator` / `VibratorManager` | `MemoriaScreen.kt` | Retroalimentación al acertar/fallar con `VibrationEffect` |
-| `INTERNET`, `VIBRATE`, `ACCESS_LOCAL_NETWORK` | `AndroidManifest.xml` | Permisos necesarios; el último se solicita en runtime porque Android 17 (API 37) bloquea `10.0.2.2` sin él |
-| `network_security_config.xml` | `res/xml/` | Permite HTTP claro solo hacia `10.0.2.2`, `127.0.0.1` y `localhost` |
+| `INTERNET`, `VIBRATE` | `AndroidManifest.xml` | Permisos necesarios; las APIs externas usan HTTPS |
 
 ---
 
@@ -83,52 +82,46 @@ Repositorios (interfaces + implementaciones)
 |---|---|---|
 | `usuarios` | String (JSON) | Mapa correo → `{nombre, password}` |
 | `indice_tarjeta` | Int | Última tarjeta vista |
-| `palabras_cache` | String (JSON) | Copia del vocabulario del microservicio |
+| `palabras_cache` | String (JSON) | Copia del vocabulario incluido |
 
-DataStore es asíncrono (Flow + coroutines), hace escrituras atómicas y no bloquea el hilo principal. Es la fuente de respaldo cuando los servicios no están disponibles: la app sigue funcionando sin conexión.
+DataStore es asíncrono (Flow + coroutines), hace escrituras atómicas y no bloquea el hilo principal. Es la fuente de usuarios y estado de la app: **funciona sin conexión y sin servidores propios**.
 
 ---
 
-## 6. Microservicios
+## 6. Fuentes de datos y modo sin conexión
 
-Dos servicios Node independientes, sin dependencias externas (`node:http`, `fetch` y `node:sqlite` incluidos en Node 24):
+### Vocabulario incluido
 
-| Servicio | Puerto | Responsabilidad | BD |
-|---|---|---|---|
-| `auth-service` | 8080 | `/health`, `/register`, `/login` | `backend/auth-service/data/auth.db` |
-| `contenido-service` | 8081 | `/health`, `/palabras`, `/traduccion` | `backend/contenido-service/data/contenido.db` |
+`model/VocabularioTransporte.kt` contiene las 15 palabras que antes servía el microservicio de contenidos:
 
-- `auth-service` guarda contraseñas con `scrypt` + sal.
-- `contenido-service` sirve 15 palabras sembradas y, cuando se pide `forzar=1`, consulta la API externa y actualiza su BD.
-- La app usa dos clientes Retrofit definidos en `ApiConfig.kt` (`authApi` y `contenidoApi`) con timeouts de 10 s y caída controlada al fallback local.
+`Araba/Auto`, `Otobüs/Autobús`, `Tren/Tren`, `Uçak/Avión`, `Bisiklet/Bicicleta`, `Gemi/Barco`, `Kitap/Libro`, `Elma/Manzana`, `Su/Agua`, `Kedi/Gato`, `Köpek/Perro`, `Anne/Madre`, `Baba/Padre`, `Ev/Casa` y `Güneş/Sol`.
 
-### Ejecutar los servicios
+Al entrar a Tarjetas, `ContenidoRepository` entrega ese catálogo y guarda una copia en DataStore. La pantalla muestra **"Vocabulario incluido · funciona sin internet"**. Si por algún motivo falla la escritura, se lee la copia guardada y se muestra **"Contenido guardado (sin conexión)"**.
 
-```powershell
-node backend/auth-service/server.js
-node backend/contenido-service/server.js
-```
+### Autenticación
 
-Desde el emulador la app usa `http://10.0.2.2:8080/` y `http://10.0.2.2:8081/`. Como el proyecto apunta a API 37, el manifiesto declara `ACCESS_LOCAL_NETWORK` y `MainActivity` lo pide en runtime; sin ese permiso el sistema bloquea la conexión TCP y las tarjetas caen al modo guardado. En un dispositivo físico, cambiar esas constantes en `ApiConfig.kt` por la IP de la PC.
+`AuthRepository` valida contra DataStore: correo duplicado al registrar, credenciales incorrectas al iniciar sesión. No hay red ni backend involucrado; las mismas validaciones de formulario siguen en los ViewModels.
 
-**Demo por terminal** (no hay pantalla de diagnóstico):
+### Traducción
 
-```powershell
-Invoke-RestMethod http://localhost:8080/health
-Invoke-RestMethod http://localhost:8081/health
-Invoke-RestMethod http://localhost:8081/palabras
-Invoke-RestMethod "http://localhost:8081/traduccion?turco=Kitap&forzar=1"
-Invoke-RestMethod -Uri http://localhost:8080/login -Method Post -ContentType 'application/json' -Body '{"correo":"prueba@correo.com","password":"Clave123"}'
-```
-
-En la app se ve el resultado en la etiqueta de las tarjetas: **Contenido en línea** con servicios activos y **Contenido guardado (sin conexión)** al detener `contenido-service`.
+`TraduccionRepository` intenta Google Translate, usa MyMemory como respaldo y, si no hay red, devuelve `fuente: copia-local` con el significado del catálogo incluido. La app nunca se cae por una traducción fallida.
 
 ---
 
 ## 7. APIs externas
 
 1. **JSONPlaceholder** (`https://jsonplaceholder.typicode.com/posts`): API pública de demostración consumida mediante `PostRepository`/`PostViewModel` y mostrada en la pantalla "Ver posts (API pública)".
-2. **Traducción turco → español**: el microservicio de contenidos llama a Google Translate (`translate.googleapis.com`) con MyMemory como respaldo. La app consume el microservicio, no la API directamente; así se oculta la URL externa y se puede cachear.
+2. **Traducción turco → español**: la app llama directamente a Google Translate (`https://translate.googleapis.com/translate_a/single`) con MyMemory (`https://api.mymemory.translated.net/get`) como respaldo. `ApiConfig.kt` define ambos clientes Retrofit con timeouts de 10 s.
+
+**Demo por terminal** (sin servidores propios):
+
+```powershell
+Invoke-RestMethod "https://translate.googleapis.com/translate_a/single?client=gtx&sl=tr&tl=es&dt=t&q=Kitap"
+Invoke-RestMethod "https://api.mymemory.translated.net/get?q=Kitap&langpair=tr%7Ces"
+Invoke-RestMethod https://jsonplaceholder.typicode.com/posts/1
+```
+
+> Nota: el segundo comando usa `%7C` como `|` codificado; si la terminal no lo acepta, usar `langpair=tr|es` entre comillas dobles.
 
 ---
 
@@ -140,8 +133,8 @@ En la app se ve el resultado en la etiqueta de las tarjetas: **Contenido en lín
 |---|---|
 | `QuizViewModelTest` | acierto/error, segunda respuesta ignorada, avance, reinicio y fin del quiz |
 | `MemoriaViewModelTest` | 20 cartas/10 pares, aciertos, bloqueo tras fallo y victoria |
-| `AuthRepositoryTest` | registro remoto, correo duplicado, credenciales inválidas y fallback local |
-| `ContenidoRepositoryTest` | palabras desde microservicio, caché sin red, traducción y error de traducción sin conexión |
+| `AuthRepositoryTest` | registro local, correo duplicado, credenciales inválidas y login local |
+| `ContenidoRepositoryTest` | catálogo incluido, caché de DataStore, traducción api-externa y copia local |
 | `PostViewModelTest` | ViewModel recibe los posts del repositorio simulado |
 | `ExampleUnitTest` | prueba base del template |
 
@@ -186,31 +179,32 @@ Certificado verificado:
 | Formularios validados | `FormularioViewModel.kt`, `LoginViewModel.kt`, `*Errores.kt` |
 | Navegación fluida | `navigation/AppNavigation.kt` (8 rutas, `popUpTo`) |
 | Gestión de estado | `StateFlow` en los 7 ViewModels + `collectAsState()` |
-| Almacenamiento local | `data/local/JaquiDataStore.kt` (3 claves JSON/Int) |
-| Consumo de APIs externas | `data/remote/ApiService.kt`, JSONPlaceholder y traducción desde microservicio |
-| Conexión con microservicios | `backend/`, `ApiConfig.kt`, `AuthRepository`, `ContenidoRepository`, demo por terminal y etiqueta de tarjetas; `ACCESS_LOCAL_NETWORK` solicitado en runtime |
+| Almacenamiento local | `data/local/JaquiDataStore.kt` (3 claves JSON/Int) y `VocabularioTransporte.kt` |
+| Consumo de APIs externas | `data/remote/ApiService.kt` (JSONPlaceholder) y `TraduccionRepository.kt` (Google/MyMemory) |
+| Persistencia local y APIs externas | Catálogo incluido + DataStore para usuarios/palabras + traducción y posts por HTTPS; sin backend propio |
 | Pruebas unitarias | 6 clases de test, 20 casos, `.\gradlew.bat test` |
 | APK firmado | `app-release.apk` + certificado verificado con `apksigner` |
-| Documentación técnica | Este `README.md`, `backend/README.md` y `docs/` |
+| Documentación técnica | Este `README.md` y `docs/` |
+
+> El criterio "Microservicios" de versiones anteriores fue reemplazado por **"Persistencia local y APIs externas"** según la indicación del docente: el proyecto no incluye servidores propios.
+
+---
 
 ## 11. Limitaciones y temas para la defensa
 
-- El fallback local guarda contraseñas en texto plano porque es una demo académica; en producción se usaría hash con sal en el cliente/servidor y HTTPS.
-- El microservicio de autenticación no emite tokens; demuestra separación de responsabilidades, no seguridad completa.
-- El tráfico claro (`http://`) se limita a IPs locales de desarrollo mediante `network_security_config.xml`.
-- Android 17 exige `ACCESS_LOCAL_NETWORK` para llegar a `10.0.2.2`; si el usuario lo rechaza, las tarjetas siguen funcionando con DataStore.
-- La API de Google Translate usada es un endpoint público no oficial; se incluye MyMemory como respaldo y se documenta el proveedor en la respuesta.
-- La presentación `Presentacion_Jaqui.pptx` debe ser completada manualmente con nombres/roles individuales; el guion de defensa está en `docs/defensa.md`.
+- El catálogo de vocabulario es fijo (15 palabras incluidas en la app).
+- Las contraseñas de DataStore se guardan en texto plano porque es una demo académica; en producción se usaría hash con sal y HTTPS.
+- La API de Google Translate es un endpoint público no oficial; se incluye MyMemory como respaldo y `copia-local` como último recurso.
+- No hay sincronización entre dispositivos ni backend: cada instalación conserva sus propios datos.
+- La presentación `Presentacion_Jaqui.pptx` debe ser completada manualmente con nombres/roles individuales; los guiones están en `docs/guion-demo.md` y `docs/guion-ppt.md`.
 
 ---
 
 ## 12. Comandos rápidos
 
 ```powershell
-node backend/auth-service/server.js
-node backend/contenido-service/server.js
 .\gradlew.bat test
 .\gradlew.bat assembleRelease
-Invoke-RestMethod http://localhost:8081/palabras
-Invoke-RestMethod "http://localhost:8081/traduccion?turco=Kitap&forzar=1"
+Invoke-RestMethod "https://translate.googleapis.com/translate_a/single?client=gtx&sl=tr&tl=es&dt=t&q=Kitap"
+Invoke-RestMethod https://jsonplaceholder.typicode.com/posts/1
 ```
