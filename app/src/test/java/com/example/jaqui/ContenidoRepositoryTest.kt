@@ -1,9 +1,7 @@
 package com.example.jaqui
 
 import com.example.jaqui.data.local.JaquiDataStore
-import com.example.jaqui.data.remote.AuthApiService
 import com.example.jaqui.data.remote.ContenidoApiService
-import com.example.jaqui.data.remote.dto.HealthResponse
 import com.example.jaqui.data.remote.dto.PalabraRemote
 import com.example.jaqui.data.remote.dto.TraduccionResponse
 import com.example.jaqui.model.Palabra
@@ -21,9 +19,8 @@ import java.io.IOException
 class ContenidoRepositoryTest {
 
     private val api = mockk<ContenidoApiService>()
-    private val authApi = mockk<AuthApiService>()
     private val almacenamiento = mockk<JaquiDataStore>(relaxed = true)
-    private val repositorio = ContenidoRepositoryImpl(api, authApi, almacenamiento)
+    private val repositorio = ContenidoRepositoryImpl(api, almacenamiento)
 
     @Test
     fun `obtener palabras del microservicio y guardar cache`() = runTest {
@@ -65,21 +62,12 @@ class ContenidoRepositoryTest {
     }
 
     @Test
-    fun `estado de servicios consulta ambos microservicios`() = runTest {
-        coEvery { authApi.health() } returns Response.success(
-            HealthResponse("auth-service", "ok")
-        )
-        coEvery { api.health() } returns Response.success(
-            HealthResponse("contenido-service", "ok")
-        )
-        coEvery { api.getTraduccion("Kitap") } returns Response.success(
-            TraduccionResponse("Kitap", "Libro", "📚", "base de datos")
-        )
+    fun `traduccion sin conexion devuelve error`() = runTest {
+        coEvery { api.getTraduccion("Kitap") } throws IOException("sin red")
 
-        val resultado = repositorio.estadoServicios().getOrThrow()
+        val resultado = repositorio.obtenerTraduccion("Kitap")
 
-        assertEquals("ok", resultado.autorizacion)
-        assertEquals("ok", resultado.contenidos)
-        assertTrue(resultado.traduccion != null)
+        assertTrue(resultado.isFailure)
+        assertTrue(resultado.exceptionOrNull() is IOException)
     }
 }

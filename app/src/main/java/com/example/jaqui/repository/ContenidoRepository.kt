@@ -1,7 +1,6 @@
 package com.example.jaqui.repository
 
 import com.example.jaqui.data.local.JaquiDataStore
-import com.example.jaqui.data.remote.AuthApiService
 import com.example.jaqui.data.remote.ContenidoApiService
 import com.example.jaqui.data.remote.dto.TraduccionResponse
 import com.example.jaqui.model.Palabra
@@ -12,21 +11,13 @@ data class PalabrasResultado(
     val origen: String
 )
 
-data class EstadoServicios(
-    val autorizacion: String,
-    val contenidos: String,
-    val traduccion: TraduccionResponse?
-)
-
 interface ContenidoRepository {
     suspend fun obtenerPalabras(): Result<PalabrasResultado>
     suspend fun obtenerTraduccion(turco: String): Result<TraduccionResponse>
-    suspend fun estadoServicios(): Result<EstadoServicios>
 }
 
 class ContenidoRepositoryImpl(
     private val api: ContenidoApiService,
-    private val authApi: AuthApiService,
     private val almacenamiento: JaquiDataStore
 ) : ContenidoRepository {
 
@@ -56,28 +47,6 @@ class ContenidoRepositoryImpl(
         }
     } catch (e: Exception) {
         Result.failure(e)
-    }
-
-    override suspend fun estadoServicios(): Result<EstadoServicios> = try {
-        val auth = authApi.health()
-        val contenido = api.health()
-        val traduccion = api.getTraduccion("Kitap")
-
-        Result.success(
-            EstadoServicios(
-                autorizacion = if (auth.isSuccessful) "ok" else "error ${auth.code()}",
-                contenidos = if (contenido.isSuccessful) "ok" else "error ${contenido.code()}",
-                traduccion = traduccion.body()
-            )
-        )
-    } catch (e: Exception) {
-        Result.success(
-            EstadoServicios(
-                autorizacion = "sin conexión",
-                contenidos = "sin conexión",
-                traduccion = null
-            )
-        )
     }
 
     private suspend fun fallbackLocal(): PalabrasResultado {

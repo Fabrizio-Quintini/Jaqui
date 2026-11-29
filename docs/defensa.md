@@ -9,12 +9,12 @@
 Orden sugerido:
 
 1. **Inicio:** pantalla de bienvenida → "Jugar como invitado".
-2. **Tarjetas:** tocar la tarjeta (animación 3D), botones 🔊 Turco y 🔊 Español. Mostrar la etiqueta **"Origen de datos: microservicio contenido-service"**.
-3. **Conversión:** apagar temporalmente `contenido-service` y recargar tarjetas → la etiqueta cambia a **"caché DataStore"** o **"vocabulario local"**. Esto demuestra fallback.
+2. **Tarjetas:** tocar la tarjeta (animación 3D), botones 🔊 Turco y 🔊 Español. Mostrar la etiqueta **"Contenido en línea"** (15 palabras vienen de `contenido-service`).
+3. **Conversión:** apagar temporalmente `contenido-service` y volver a entrar a tarjetas → la etiqueta cambia a **"Contenido guardado (sin conexión)"** y se siguen mostrando las 15 palabras desde DataStore. Esto demuestra fallback.
 4. **Quiz:** responder bien y mal; mostrar puntuación, mensaje y botón de reinicio.
 5. **Memorice:** emparejar, mostrar vibración al acierto/error, cronómetro y snackbar.
-6. **Microservicios (demo):** mostrar `/health` de `auth-service` y `contenido-service`, y `Kitap → Libro`, `fuente: api-externa`, `proveedor: google-translate`.
-7. **Formularios:** registro con validaciones y login; si los servicios están activos, el login se valida en `auth-service`.
+6. **Microservicios por terminal:** en PowerShell ejecutar `Invoke-RestMethod http://localhost:8081/palabras` (15 palabras desde SQLite) e `Invoke-RestMethod "http://localhost:8081/traduccion?turco=Kitap&forzar=1"` (`fuente: api-externa`, `proveedor: google-translate` o `mymemory`). Mostrar también `/health` de ambos servicios. Recorrer luego `ApiConfig.kt`, `AuthRepository.kt` y `ContenidoRepository.kt` en el IDE.
+7. **Formularios:** registro con validaciones y login; el registro crea un usuario en la SQLite de `auth-service` y el login se valida allí (demostrar con `Invoke-RestMethod -Uri http://localhost:8080/login -Method Post ...`).
 8. **Posts:** pantalla de API pública JSONPlaceholder.
 9. **Evidencias:** ejecutar `./gradlew test` (20 pruebas) y mostrar `apksigner verify --print-certs`.
 
@@ -28,7 +28,9 @@ Orden sugerido:
 | ¿Cómo funciona el fallback? | El repositorio intenta el microservicio; si falla, lee la caché en DataStore y, si no hay caché, usa el vocabulario local. |
 | ¿Dónde están los microservicios? | En `backend/`: `auth-service:8080` y `contenido-service:8081`, cada uno con su SQLite. |
 | ¿Por qué `10.0.2.2`? | Es la IP con la que el emulador ve la máquina host; en un dispositivo físico se cambia por la IP de la red. |
+| ¿Por qué pide permiso de red local? | El proyecto apunta a API 37 y Android bloquea TCP hacia `10.0.2.2` sin `ACCESS_LOCAL_NETWORK`. Se solicita en `MainActivity` y, si se rechaza, las tarjetas usan DataStore. |
 | ¿Para qué el `network_security_config`? | Permite HTTP claro solo contra las IPs locales de desarrollo. |
+| ¿Por qué una factory para `TarjetasViewModel`? | El constructor tiene un parámetro opcional, así que la factory por defecto no encuentra el constructor `(Application)` por reflexión y la app cerraba en release; `JaquiViewModelFactory` lo crea explícitamente. |
 | ¿Qué recursos nativos usan? | `TextToSpeech` y `Vibrator`/`VibratorManager`. TTS se libera con `shutdown()` en `DisposableEffect`. |
 | ¿Cómo se firma el APK? | `keystore.properties` + `signingConfigs.release` en Gradle; se compila con `assembleRelease` y se verifica con `apksigner`. |
 | ¿Qué pasa si falla la API externa? | `contenido-service` usa MyMemory como respaldo; si ambas fallan, devuelve la copia local con `fuente: copia-local`. |
@@ -48,7 +50,7 @@ Cada estudiante debe llenar su fila y poder explicar el código correspondiente:
 ## 5. Evidencias que deben estar abiertas al defender
 
 - `README.md` (matriz EFT).
-- `backend/README.md` y dos terminales con los servicios corriendo.
+- `backend/README.md`, dos terminales con los servicios corriendo y una tercera con los comandos `Invoke-RestMethod`.
 - `app/build/outputs/apk/release/app-release.apk` y la salida de `apksigner`.
 - Salida de `.\gradlew.bat test` (20/20).
 - Este archivo y las guías de `docs/`.

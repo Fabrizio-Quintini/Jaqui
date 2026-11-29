@@ -5,6 +5,9 @@
     <!-- Permiso necesario para hacer peticiones HTTP -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Android 17 (API 37) bloquea el acceso a la red local (10.0.2.2) sin este permiso -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <!-- Vibración: permiso "normal", se otorga automáticamente al instalar -->
     <uses-permission android:name="android.permission.VIBRATE" />
 

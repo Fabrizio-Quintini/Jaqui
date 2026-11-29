@@ -19,7 +19,6 @@ class TarjetasViewModel(
     application: Application,
     private val repository: ContenidoRepository = ContenidoRepositoryImpl(
         ApiConfig.contenidoApi,
-        ApiConfig.authApi,
         JaquiDataStore(application)
     )
 ) : AndroidViewModel(application) {

@@ -1,9 +1,11 @@
-
 package com.example.jaqui.navigation
 
+import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -14,13 +16,15 @@ import com.example.jaqui.ui.screens.MemoriaScreen
 import com.example.jaqui.ui.screens.MenuScreen
 import com.example.jaqui.ui.screens.PostScreen
 import com.example.jaqui.ui.screens.QuizScreen
-import com.example.jaqui.ui.screens.ServiciosScreen
 import com.example.jaqui.ui.screens.TarjetasScreen
 import com.example.jaqui.ui.screens.TraductorScreen
+import com.example.jaqui.viewmodel.JaquiViewModelFactory
 
 @Composable
 fun AppNavigation(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
+    val application = LocalContext.current.applicationContext as Application
+    val factory = remember { JaquiViewModelFactory(application) }
 
     NavHost(
         navController = navController,
@@ -60,9 +64,6 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 },
                 onPostsClick = {
                     navController.navigate("posts")
-                },
-                onServiciosClick = {
-                    navController.navigate("servicios")
                 }
             )
         }
@@ -94,8 +95,9 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 }
             )
         }
+
         composable("tarjetas") {
-            TarjetasScreen()
+            TarjetasScreen(viewModel = viewModel(factory = factory))
         }
 
         composable("quiz") {
@@ -107,10 +109,6 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 viewModel = viewModel(),
                 onVolver = { navController.popBackStack() }
             )
-        }
-
-        composable("servicios") {
-            ServiciosScreen(viewModel = viewModel())
         }
     }
 }

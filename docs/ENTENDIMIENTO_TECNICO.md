@@ -9,11 +9,11 @@ Esta guía explica **qué código se integró, dónde está, cómo funcionan las
 ```
 Jaqui/
 ├─ app/src/main/java/com/example/jaqui/
-│  ├─ MainActivity.kt                  → Activity única, setContent + tema + Scaffold
-│  ├─ navigation/AppNavigation.kt      → NavHost con 9 rutas
+│  ├─ MainActivity.kt                  → Activity única, permiso de red local, tema + Scaffold
+│  ├─ navigation/AppNavigation.kt      → NavHost con 8 rutas
 │  ├─ ui/screens/                      → Traductor, Login, Formulario, Menu,
-│  │                                     Tarjetas, Quiz, Memoria, Post, Servicios
-│  ├─ viewmodel/                       → lógica + StateFlow (7 ViewModels)
+│  │                                     Tarjetas, Quiz, Memoria, Post
+│  ├─ viewmodel/                       → lógica + StateFlow (7 ViewModels) + JaquiViewModelFactory
 │  ├─ repository/                      → interfaces + implementaciones
 │  ├─ data/remote/
 │  │   ├─ ApiConfig.kt                 → URLs, OkHttp, Retrofit
@@ -46,12 +46,12 @@ Jaqui/
 3. Desde inicio puedes entrar como invitado, registrarte o iniciar sesión.
 4. **Registro:** `FormularioScreen` → `FormularioViewModel.validarFormulario()` → `AuthRepository.registrar()` → Retrofit `POST /register` al `auth-service` → guarda en SQLite con `scrypt` → guarda copia en DataStore → callback `onRegistroExitoso` → navega a `menu`.
 5. **Login:** igual pero `POST /login`. Si el servicio responde `401` → error. Si no hay red → `verificarCredenciales()` local en DataStore.
-6. **Menú:** botones para tarjetas, quiz, memoria, posts y microservicios.
-7. **Tarjetas:** `TarjetasViewModel` pide palabras a `ContenidoRepository` → `GET /palabras` al `contenido-service` → SQLite → JSON → DTOs → `Palabra` → `StateFlow` → pantalla. Muestra `Origen de datos: microservicio contenido-service`. Si falla, usa caché de DataStore y muestra `caché DataStore`.
-8. **Quiz:** usa el vocabulario local del paquete `model/`; genera 3 opciones, controla puntaje, mensaje, avance y reinicio. El quiz no consume el microservicio; la conexión con microservicios se demuestra en tarjetas, autenticación y la pantalla de servicios.
+6. **Menú:** botones para tarjetas, quiz, memoria y posts. No hay pantalla de diagnóstico de microservicios.
+7. **Tarjetas:** `JaquiViewModelFactory` crea `TarjetasViewModel`; pide palabras a `ContenidoRepository` → `GET /palabras` al `contenido-service` → SQLite → JSON → DTOs → `Palabra` → `StateFlow` → pantalla. Muestra **Contenido en línea**; si falla, usa caché de DataStore y muestra **Contenido guardado (sin conexión)**.
+8. **Quiz:** usa el vocabulario local del paquete `model/`; genera 3 opciones, controla puntaje, mensaje, avance y reinicio. La conexión con microservicios se demuestra en tarjetas y autenticación, y por terminal.
 9. **Memoria:** 20 cartas mezcladas, 10 pares, aciertos, bloqueo de 900 ms tras un fallo, cronómetro, vibración y TTS.
-10. **Servicios:** pantalla que consulta `/health` de ambos microservicios y `/traduccion?turco=Kitap` para mostrar proveedor y fuente.
-11. **Posts:** `PostViewModel` → `PostRepository` → `GET /posts` a JSONPlaceholder.
+10. **Posts:** `PostViewModel` → `PostRepository` → `GET /posts` a JSONPlaceholder.
+11. **Microservicios en demo:** se ejecutan desde PowerShell con `Invoke-RestMethod` contra `/health`, `/palabras`, `/traduccion` y `/login`; el código se recorre en `ApiConfig.kt`, `AuthRepository.kt` y `ContenidoRepository.kt`.
 
 ---
 
@@ -70,8 +70,8 @@ suspend fun getPalabras(): Response<List<PalabraRemote>>
 - `suspend` hace que la llamada no bloquee el hilo principal (coroutines).
 - `Response<T>` permite leer `isSuccessful`, `code()` y `body()`.
 - `GsonConverterFactory` transforma JSON ↔ data classes. Las data class tienen `@Keep` para que R8 no las elimine en release.
-- `ApiConfig` crea un `OkHttpClient` con timeouts cortos (2 s conexión, 5 s lectura) para caer rápido al fallback si el servicio está apagado.
-- Las URLs base terminan en `/` y apuntan a `10.0.2.2` porque ese es el host visto desde el emulador.
+- `ApiConfig` crea un `OkHttpClient` con timeouts de 10 s y caída controlada al fallback si el servicio está apagado.
+- Las URLs base terminan en `/` y apuntan a `10.0.2.2` porque ese es el host visto desde el emulador. Android 17 (API 37) bloquea TCP hacia esa IP sin `ACCESS_LOCAL_NETWORK`, por eso `MainActivity` pide el permiso en runtime.
 
 ### Microservicios (lado backend)
 
@@ -99,7 +99,7 @@ Dentro de `contenido-service`:
 
 1. Intenta Google Translate: `translate.googleapis.com/translate_a/single?client=gtx&sl=tr&tl=es&dt=t&q=...`. La traducción está en `datos[0][0][0]`.
 2. Si falla, usa MyMemory: `api.mymemory.translated.net/get?q=...&langpair=tr|es`, leyendo `responseData.translatedText`.
-3. El proveedor usado se devuelve en el campo `proveedor` para poder demostrarlo en pantalla.
+3. El proveedor usado se devuelve en el campo `proveedor` para poder demostrarlo por terminal con `Invoke-RestMethod "http://localhost:8081/traduccion?turco=Kitap&forzar=1"`.
 
 `network_security_config.xml` permite HTTP claro solo hacia `10.0.2.2`, `127.0.0.1` y `localhost`. En un dispositivo físico hay que cambiar las URLs por la IP real de la PC.
 
@@ -179,7 +179,7 @@ Lectura reactiva con `data.map {}`, lectura puntual con `first()`, escritura at�
 | `QuizViewModelTest` | 6 | aciertos, errores, segunda respuesta ignorada, avance, reinicio, final |
 | `MemoriaViewModelTest` | 4 | 20 cartas, pares, bloqueo y victoria |
 | `AuthRepositoryTest` | 4 | registro remoto, duplicado, credenciales inválidas, fallback |
-| `ContenidoRepositoryTest` | 4 | palabras desde microservicio, caché, traducción, health |
+| `ContenidoRepositoryTest` | 4 | palabras desde microservicio, caché, traducción, error sin conexión |
 | `PostViewModelTest` | 1 | ViewModel recibe posts de un repositorio simulado |
 | `ExampleUnitTest` | 1 | prueba base |
 
@@ -202,7 +202,7 @@ Las pruebas se guardan en `app/build/test-results/testDebugUnitTest/*.xml`.
 2. `keystore.properties` guarda ruta y contraseñas (ignorado por Git).
 3. `app/build.gradle.kts` lee ese archivo y define `signingConfigs { create("release") { ... } }`.
 4. `buildTypes.release.signingConfig = signingConfigs.getByName("release")`.
-5. `.\gradlew.bat assembleRelease` genera `app-release.apk`.
+5. `.\gradlew.bat assembleRelease` genera `app-release.apk` con R8 en modo estándar (sin `packageScope`, que causaba `IllegalAccessError` en el arranque).
 6. `apksigner verify --print-certs` confirma el certificado `CN=Jaqui...` con SHA-256 `3eb648a7...f83b`.
 
 ---
@@ -231,8 +231,8 @@ Las pruebas se guardan en `app/build/test-results/testDebugUnitTest/*.xml`.
 
 ## 13. Limitaciones que conviene decir antes de que pregunten
 
-- El quiz usa vocabulario local; la conexión con microservicios se demuestra en tarjetas, auth y pantalla de servicios.
+- El quiz usa vocabulario local; la conexión con microservicios se demuestra en tarjetas, auth y por terminal.
 - El fallback local guarda contraseñas en texto plano; el microservicio ya usa `scrypt` + sal.
 - El endpoint de Google Translate es público no oficial; por eso existe el respaldo MyMemory.
-- `10.0.2.2` funciona en emulador; en dispositivo físico se cambia la IP.
+- `10.0.2.2` funciona en emulador; en dispositivo físico se cambia la IP. Con API 37 hay que conceder `ACCESS_LOCAL_NETWORK`; si se rechaza, las tarjetas funcionan con DataStore.
 - La presentación PPT debe estar actualizada con nombres, roles y la matriz EFT.

@@ -49,8 +49,7 @@ fun TarjetasScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Cargando vocabulario...")
-            Text("Origen: ${estado.origen}")
+            Text("Preparando tu vocabulario...")
         }
         return
     }
@@ -120,7 +119,11 @@ fun TarjetasScreen(
         )
 
         Text(
-            text = "Origen de datos: ${estado.origen}",
+            text = if (estado.origen.startsWith("microservicio")) {
+                "Contenido en línea"
+            } else {
+                "Contenido guardado (sin conexión)"
+            },
             style = MaterialTheme.typography.bodySmall
         )
 

@@ -35,14 +35,15 @@ Repositorios (interfaces + implementaciones)
 - **Patrón:** MVVM. La pantalla solo dibuja el estado; el ViewModel contiene la lógica y el modelo persiste/consume datos.
 - **Estado:** `MutableStateFlow` privado + `StateFlow` público con `asStateFlow()`; actualizaciones atómicas con `update { it.copy(...) }`.
 - **Asincronía:** `viewModelScope.launch`, funciones `suspend`, `Flow` de DataStore.
-- **Navegación:** `NavHost` con rutas `inicio`, `registro`, `login`, `menu`, `tarjetas`, `quiz`, `memoria`, `posts`, `servicios`.
+- **Navegación:** `NavHost` con rutas `inicio`, `registro`, `login`, `menu`, `tarjetas`, `quiz`, `memoria`, `posts`.
+- **Creación de ViewModels:** `JaquiViewModelFactory` crea `TarjetasViewModel` de forma explícita para evitar la reflexión rota en release (el constructor tiene un parámetro opcional).
 
 ### Estructura principal
 
 | Ruta | Contenido |
 |---|---|
 | `app/src/main/java/com/example/jaqui/ui/screens/` | Pantallas Compose |
-| `.../viewmodel/` | `Login`, `Formulario`, `Tarjetas`, `Quiz`, `Memoria`, `Post`, `Servicios` |
+| `.../viewmodel/` | `Login`, `Formulario`, `Tarjetas`, `Quiz`, `Memoria`, `Post`, `JaquiViewModelFactory` |
 | `.../repository/` | Interfaces e implementaciones de repositorios |
 | `.../data/remote/` | Retrofit, DTOs y `ApiConfig` |
 | `.../data/local/` | `JaquiDataStore` |
@@ -59,7 +60,7 @@ Repositorios (interfaces + implementaciones)
 |---|---|---|
 | `TextToSpeech` | `TarjetasScreen.kt`, `MemoriaScreen.kt` | Pronuncia turco/español; se libera con `shutdown()` en `DisposableEffect` |
 | `Vibrator` / `VibratorManager` | `MemoriaScreen.kt` | Retroalimentación al acertar/fallar con `VibrationEffect` |
-| `INTERNET`, `VIBRATE` | `AndroidManifest.xml` | Permisos necesarios |
+| `INTERNET`, `VIBRATE`, `ACCESS_LOCAL_NETWORK` | `AndroidManifest.xml` | Permisos necesarios; el último se solicita en runtime porque Android 17 (API 37) bloquea `10.0.2.2` sin él |
 | `network_security_config.xml` | `res/xml/` | Permite HTTP claro solo hacia `10.0.2.2`, `127.0.0.1` y `localhost` |
 
 ---
@@ -99,7 +100,7 @@ Dos servicios Node independientes, sin dependencias externas (`node:http`, `fetc
 
 - `auth-service` guarda contraseñas con `scrypt` + sal.
 - `contenido-service` sirve 15 palabras sembradas y, cuando se pide `forzar=1`, consulta la API externa y actualiza su BD.
-- La app usa dos clientes Retrofit definidos en `ApiConfig.kt` (`authApi` y `contenidoApi`) con timeouts cortos para caer rápido al fallback local.
+- La app usa dos clientes Retrofit definidos en `ApiConfig.kt` (`authApi` y `contenidoApi`) con timeouts de 10 s y caída controlada al fallback local.
 
 ### Ejecutar los servicios
 
@@ -108,9 +109,19 @@ node backend/auth-service/server.js
 node backend/contenido-service/server.js
 ```
 
-Desde el emulador la app usa `http://10.0.2.2:8080/` y `http://10.0.2.2:8081/`. En un dispositivo físico, cambiar esas constantes en `ApiConfig.kt` por la IP de la PC.
+Desde el emulador la app usa `http://10.0.2.2:8080/` y `http://10.0.2.2:8081/`. Como el proyecto apunta a API 37, el manifiesto declara `ACCESS_LOCAL_NETWORK` y `MainActivity` lo pide en runtime; sin ese permiso el sistema bloquea la conexión TCP y las tarjetas caen al modo guardado. En un dispositivo físico, cambiar esas constantes en `ApiConfig.kt` por la IP de la PC.
 
-Pantalla **Microservicios (demo)** del menú: consulta `/health` de ambos servicios y `/traduccion?turco=Kitap`, y muestra el `proveedor` (`google-translate` o `mymemory`) y la `fuente` (`api-externa`, `base de datos` o `copia-local`).
+**Demo por terminal** (no hay pantalla de diagnóstico):
+
+```powershell
+Invoke-RestMethod http://localhost:8080/health
+Invoke-RestMethod http://localhost:8081/health
+Invoke-RestMethod http://localhost:8081/palabras
+Invoke-RestMethod "http://localhost:8081/traduccion?turco=Kitap&forzar=1"
+Invoke-RestMethod -Uri http://localhost:8080/login -Method Post -ContentType 'application/json' -Body '{"correo":"prueba@correo.com","password":"Clave123"}'
+```
+
+En la app se ve el resultado en la etiqueta de las tarjetas: **Contenido en línea** con servicios activos y **Contenido guardado (sin conexión)** al detener `contenido-service`.
 
 ---
 
@@ -130,7 +141,7 @@ Pantalla **Microservicios (demo)** del menú: consulta `/health` de ambos servic
 | `QuizViewModelTest` | acierto/error, segunda respuesta ignorada, avance, reinicio y fin del quiz |
 | `MemoriaViewModelTest` | 20 cartas/10 pares, aciertos, bloqueo tras fallo y victoria |
 | `AuthRepositoryTest` | registro remoto, correo duplicado, credenciales inválidas y fallback local |
-| `ContenidoRepositoryTest` | palabras desde microservicio, caché sin red, traducción y health de servicios |
+| `ContenidoRepositoryTest` | palabras desde microservicio, caché sin red, traducción y error de traducción sin conexión |
 | `PostViewModelTest` | ViewModel recibe los posts del repositorio simulado |
 | `ExampleUnitTest` | prueba base del template |
 
@@ -151,7 +162,7 @@ Resultado verificado en este entorno: **20 pruebas, 0 fallos**.
 .\gradlew.bat assembleRelease    # app\build\outputs\apk\release\app-release.apk
 ```
 
-La firma se configura en `app/build.gradle.kts` leyendo `keystore.properties` (archivo local, excluido con `.gitignore`). El keystore generado queda en `release/jaqui-release.jks` (también excluido).
+La firma se configura en `app/build.gradle.kts` leyendo `keystore.properties` (archivo local, excluido con `.gitignore`). El keystore generado queda en `release/jaqui-release.jks` (también excluido). R8 se deja con la configuración estándar: un `packageScope` personalizado provocaba `IllegalAccessError` al iniciar en release.
 
 Verificación:
 
@@ -173,11 +184,11 @@ Certificado verificado:
 |---|---|
 | Diseño visual Material 3 | `ui/theme/Theme.kt`, `MainActivity.kt` (edge-to-edge), pantallas con componentes M3 |
 | Formularios validados | `FormularioViewModel.kt`, `LoginViewModel.kt`, `*Errores.kt` |
-| Navegación fluida | `navigation/AppNavigation.kt` (9 rutas, `popUpTo`) |
+| Navegación fluida | `navigation/AppNavigation.kt` (8 rutas, `popUpTo`) |
 | Gestión de estado | `StateFlow` en los 7 ViewModels + `collectAsState()` |
 | Almacenamiento local | `data/local/JaquiDataStore.kt` (3 claves JSON/Int) |
 | Consumo de APIs externas | `data/remote/ApiService.kt`, JSONPlaceholder y traducción desde microservicio |
-| Conexión con microservicios | `backend/`, `ApiConfig.kt`, `AuthRepository`, `ContenidoRepository`, pantalla "Microservicios" |
+| Conexión con microservicios | `backend/`, `ApiConfig.kt`, `AuthRepository`, `ContenidoRepository`, demo por terminal y etiqueta de tarjetas; `ACCESS_LOCAL_NETWORK` solicitado en runtime |
 | Pruebas unitarias | 6 clases de test, 20 casos, `.\gradlew.bat test` |
 | APK firmado | `app-release.apk` + certificado verificado con `apksigner` |
 | Documentación técnica | Este `README.md`, `backend/README.md` y `docs/` |
@@ -187,8 +198,9 @@ Certificado verificado:
 - El fallback local guarda contraseñas en texto plano porque es una demo académica; en producción se usaría hash con sal en el cliente/servidor y HTTPS.
 - El microservicio de autenticación no emite tokens; demuestra separación de responsabilidades, no seguridad completa.
 - El tráfico claro (`http://`) se limita a IPs locales de desarrollo mediante `network_security_config.xml`.
+- Android 17 exige `ACCESS_LOCAL_NETWORK` para llegar a `10.0.2.2`; si el usuario lo rechaza, las tarjetas siguen funcionando con DataStore.
 - La API de Google Translate usada es un endpoint público no oficial; se incluye MyMemory como respaldo y se documenta el proveedor en la respuesta.
-- La presentación `Presentacion_Jaqui.pptx` debe ser actualizada manualmente con nombres/roles individuales y para quitar el slide que dice "Falta el Quiz"; el guion de defensa está en `docs/defensa.md`.
+- La presentación `Presentacion_Jaqui.pptx` debe ser completada manualmente con nombres/roles individuales; el guion de defensa está en `docs/defensa.md`.
 
 ---
 
