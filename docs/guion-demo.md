@@ -1,177 +1,166 @@
 # Guion de demostración en vivo — Jaqui
 
-Objetivo: **5–6 minutos**, sin improvisar. Cada bloque tiene una frase de entrada, una acción concreta y una frase de salida.
+Guion operativo para la presentación. Ajustado a la pauta, sin microservicios ni Trello. Duración sugerida: 8–10 min.
 
-> El PPT es un cartel, no un guion: no lo leas, usalo para marcar en qué sección estás.
->
-> **Cambio respecto a versiones anteriores:** ya no hay servicios Node que arrancar. La demo empieza directo en el emulador.
+> **Regla:** no leer. Cada bloque tiene objetivo, acción y frase clave.
 
 ---
 
-## 0. Antes de que entre el profesor (2 min)
+## 0. Preparación previa (2 min)
 
-- [ ] Emulador `emulator-5554` encendido con el APK **release** instalado.
-- [ ] Si antes instalaste el debug: `adb uninstall com.example.jaqui` (firmas distintas), luego instalar el release.
-- [ ] Terminal con los tres comandos de APIs externas ya escritos.
-- [ ] WiFi del emulador accesible desde el panel rápido (para el modo sin conexión).
-- [ ] PPT abierto, README (sección 10) y salida de `.\gradlew.bat test` visibles.
+- [ ] Emulador encendido, app instalada (release o debug según conveniencia de demo).
+- [ ] Android Studio abierto en el proyecto.
+- [ ] Terminal lista en `C:\Users\saabm\StudioProjects\Jaqui`.
+- [ ] Comandos listos:
+  ```powershell
+  .\gradlew.bat :app:testDebugUnitTest --tests "com.example.jaqui.ContenidoRepositoryTest"
+  .\gradlew.bat test
+  .\gradlew.bat assembleRelease
+  ```
+- [ ] `apksigner` ubicado o comando listo.
+- [ ] Archivos abiertos: `VocabularioTransporte.kt`, `ContenidoRepositoryTest.kt`, `PostViewModelTest.kt`, `app/build.gradle.kts`, `JaquiDataStore.kt`.
+- [ ] GitHub o `git log --author="Javi" --oneline -5` listo.
 
-### Emulador con el APK release
+---
 
-```powershell
-$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb devices
+## 1. IE 3.1.1 — Funcionamiento completo (2 min)
 
-# Solo si antes instalaste el debug: las firmas no coinciden
-# & $adb uninstall com.example.jaqui
+**Objetivo:** demostrar app completa e interacción UI ↔ capa de datos.
 
-& $adb install .\app\build\outputs\apk\release\app-release.apk
+1. **Inicio**: mostrar pantalla inicial.
+   > "La app inicia en TraductorScreen, con opciones para invitado, login y registro."
+2. **Registro**: ingresar datos inválidos, mostrar errores; registrar usuario válido.
+   > "FormularioViewModel valida campos y AuthRepository guarda el usuario en DataStore."
+3. **Login**: probar credencial mala y luego correcta.
+   > "La validación pasa por ViewModel y repositorio; al éxito navega al menú con popUpTo para limpiar el back stack."
+4. **Tarjetas**: voltear, reproducir audio, navegar.
+   > "Tarjetas consume el catálogo desde ContenidoRepository. El estado viene en StateFlow y la UI se recompone."
+5. **Quiz**: responder una correcta y una incorrecta.
+   > "QuizViewModel controla puntaje, opciones y avance."
+6. **Memoria**: emparejar un par.
+   > "Memoria usa estado, TTS y vibración del dispositivo."
+7. **Posts**: abrir listado.
+   > "Esta pantalla consume una API externa real con Retrofit; el ViewModel expone carga, datos o error."
+
+**Corte:** *"Ya vimos la app funcionando; ahora muestro cómo se estructura por dentro."*
+
+---
+
+## 2. IE 3.1.2 — Estructura y persistencia (1 min)
+
+**Objetivo:** explicar arquitectura y funcionamiento de datos/persistencia.
+
+Abrir `JaquiDataStore.kt`, `ContenidoRepository.kt`, `ApiConfig.kt`.
+
+> "La arquitectura es MVVM. UI en Compose, ViewModels con StateFlow, repositorios como intermediarios y fuentes de datos locales/externas. DataStore persiste usuarios, índice de tarjeta y caché. El catálogo vive en `VocabularioTransporte`. Las APIs externas se consumen con Retrofit. No hay servidores propios; la persistencia es local y las integraciones externas son JSONPlaceholder y traducción."
+
+**Corte:** *"Ahora voy a modificar una funcionalidad en vivo."*
+
+---
+
+## 3. IE 3.1.3 — Cambio en tiempo real (3 min, 40%)
+
+**Objetivo:** modificar funcionalidad y evidenciar impacto en comportamiento y datos.
+
+### A. Estado previo
+- Entrar a Tarjetas y señalar cantidad actual.
+- Abrir `VocabularioTransporte.kt`.
+
+> "Voy a agregar la palabra Taksi/Taxi al catálogo incluido."
+
+### B. Cambio
+Editar `VocabularioTransporte.kt`:
+```kotlin
+Palabra("🚕", "Taksi", "Taxi"),
 ```
 
-Ya no se pide ningún permiso al abrir la app: solo `INTERNET` y `VIBRATE`, ambos automáticos.
+> "Cambio el modelo de datos; este catálogo es usado por el repositorio y termina en la UI."
 
-**Frase de corte:** *"No hay nada que arrancar en una terminal: el vocabulario y los usuarios están dentro del APK y en DataStore."*
+### C. Validación por prueba
+Abrir `ContenidoRepositoryTest.kt`, ajustar/mostrar expectativa si corresponde.
 
----
-
-## 1. Apertura (30 s)
-
-Decir sin leer:
-
-> "Jaqui es una app para practicar turco en sesiones cortas, con pronunciación y retroalimentación, que funciona incluso sin internet. Está hecha en Kotlin con Compose, y los datos principales viven en el dispositivo: un catálogo incluido y DataStore. Las únicas llamadas de red son a APIs externas reales."
-
-Pasás al emulador.
-
----
-
-## 2. Demo de la app (3 min)
-
-| Paso | Acción en el emulador | Qué decir |
-|---|---|---|
-| 1 | Abrir → **Jugar como invitado** | "Entramos como invitado; después muestro auth." |
-| 2 | **Tarjetas de vocabulario** | "Fíjense en la etiqueta: **Vocabulario incluido · funciona sin internet**. Son las 15 palabras del catálogo, copiadas a DataStore." |
-| 3 | Tocar la tarjeta; 🔊 Turco y 🔊 Español | "TextToSpeech del sistema, se libera al salir con `shutdown()`." |
-| 4 | Volver y entrar de nuevo a Tarjetas | "El índice se conserva en DataStore." |
-| 5 | **Cuestionario** → bien y mal | "Estado en `QuizViewModel`; puntaje y mensaje sobreviven a la rotación." |
-| 6 | **Memorice** → emparejar | "20 cartas, 10 pares, bloqueo de 900 ms, vibración y cronómetro." |
-| 7 | **Ver posts (API pública)** | "JSONPlaceholder: API externa real, consumida con Retrofit." |
-
-**Frase de corte:** *"Hasta acá es la app; ahora muestro que funciona sin red."*
-
----
-
-## 3. El momento clave: modo sin conexión (45 s)
-
-1. Bajar el panel rápido del emulador y **apagar el WiFi**.
-2. Volver al menú y entrar **otra vez** a Tarjetas.
-3. Mostrar las mismas 15 palabras y la etiqueta **"Vocabulario incluido · funciona sin internet"** (o **"Contenido guardado (sin conexión)"** si se leyó la copia de DataStore).
-
-> "No se cayó ni salió un error de red. El catálogo viene incluido y la copia en DataStore ya estaba guardada. Antes esto se demostraba apagando un microservicio; ahora no hay servicio que apagar."
-
-4. Volver a **encender el WiFi**.
-
-**Frase de corte:** *"Con red o sin red, la pantalla y los datos son los mismos. Eso es lo que pedía la consigna."*
-
-Si sobra tiempo, entrar a Login sin red y mostrar que también funciona: usuarios y validación son locales.
-
----
-
-## 4. APIs externas por terminal (1 min)
-
-Ejecutá en este orden:
-
+Ejecutar:
 ```powershell
-Invoke-RestMethod "https://translate.googleapis.com/translate_a/single?client=gtx&sl=tr&tl=es&dt=t&q=Kitap"
+.\gradlew.bat :app:testDebugUnitTest --tests "com.example.jaqui.ContenidoRepositoryTest"
 ```
 
-> "Google Translate responde un arreglo; el texto está en `datos[0][0][0]`. Es la primera opción de `TraduccionRepository`."
+> "La prueba confirma que el repositorio entrega el catálogo actualizado y contiene Taksi/Taxi. Valido la capa de datos antes de ir a la UI."
 
-```powershell
-Invoke-RestMethod "https://api.mymemory.translated.net/get?q=Kitap&langpair=tr%7Ces"
-```
+### D. Validación en app
+Ejecutar app, abrir Tarjetas, navegar hasta la nueva palabra.
 
-> "MyMemory es el respaldo, con JSON simple en `responseData.translatedText`. `%7C` es el carácter `|` codificado."
+> "La UI refleja el cambio porque el ViewModel obtuvo el nuevo estado desde el repositorio. La caché local también se actualiza al cargar el catálogo."
 
-```powershell
-Invoke-RestMethod https://jsonplaceholder.typicode.com/posts/1
-```
-
-> "Y esta es la API pública de los posts que viste en la app."
-
-**Frase de corte:** *"Las tres son HTTPS y las llama la app directamente: no hay ningún servidor nuestro en el medio."*
-
-Mostrar en el IDE, sin entrar en detalle: `ApiConfig.kt` y `TraduccionRepository.kt`.
+**Corte:** *"El cambio afectó modelo, repositorio, persistencia local, prueba y UI."*
 
 ---
 
-## 5. Auth desde la app (45 s)
+## 4. IE 3.2.1 — Prueba unitaria (1 min)
 
-1. Volver al inicio → **Regístrate aquí** con un correo nuevo (por ejemplo `demo@correo.com` / `Clave123`).
-2. Cargar el mismo correo y clave en **Iniciar sesión** → **Entrar**.
-3. Mostrar el JSON de usuarios en `JaquiDataStore.kt`.
+**Objetivo:** ejecutar y explicar una prueba.
 
-> "Registro y login son 100% locales: el repositorio pregunta `usuarioExiste()` y luego `verificarCredenciales()` contra DataStore. No hay red."
-
-Si sobra tiempo, intentar un correo ya registrado y mostrar el error de duplicado.
-
----
-
-## 6. Evidencias finales (1 min)
-
-### Pruebas unitarias
-
+Ejecutar:
 ```powershell
 .\gradlew.bat test
 ```
 
-> "6 clases, 20 pruebas, 0 fallos. Quiz, memorice, repositorios y autenticación, todos con lógica local."
+Abrir `PostViewModelTest.kt`.
 
-### APK firmado
+> "Esta prueba verifica dos escenarios: carga exitosa y error. Mockeo el repositorio con MockK, ejecuto el ViewModel, avanzo corrutinas con `advanceUntilIdle()` y verifico el `PostUiState`. El resultado verde indica que el ViewModel entrega estados correctos a la UI."
 
+**Dato:** 39 pruebas, 8 clases, 0 fallos.
+
+---
+
+## 5. IE 3.2.2 — Seguridad, estabilidad y confiabilidad (45 s)
+
+**Objetivo:** explicar aporte de pruebas.
+
+> "Seguridad: Auth y formularios evitan registros duplicados y credenciales/datos inválidos. Estabilidad: Quiz y Memoria prueban reglas de juego y evitan estados inconsistentes. Confiabilidad: Contenido y Post prueban respuestas correctas, caché/fallback y manejo de errores. Así evitamos regresiones antes de generar el APK."
+
+---
+
+## 6. IE 3.3.1 — APK firmado (1 min)
+
+**Objetivo:** explicar generación del APK firmado.
+
+Abrir `app/build.gradle.kts`.
+
+> "El proceso es: keystore generado con keytool; credenciales en `keystore.properties`, fuera de Git; `signingConfigs.release` en Gradle; `buildTypes.release` usa esa firma y habilita optimización; se genera con `assembleRelease`; se verifica con `apksigner verify --print-certs`."
+
+Comando de evidencia:
 ```powershell
-$apksigner = (Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools" -Filter apksigner.bat -Recurse | Select-Object -First 1).FullName
-& $apksigner verify --print-certs .\app\build\outputs\apk\release\app-release.apk
+apksigner verify --print-certs app\build\outputs\apk\release\app-release.apk
 ```
 
-> "Certificado `CN=Jaqui`, SHA-256 `3eb648a7...f83b`. Es el mismo APK que está en el emulador."
-
-### Cierre
-
-> "Material 3, formularios, navegación, estado, persistencia local, APIs externas, pruebas, APK firmado y documentación: los 10 criterios están cubiertos, sin servidores propios."
+> "La salida muestra el certificado CN=Jaqui y la huella SHA-256. Para publicación se debe proteger el keystore, no exponer secretos y subir versionCode/versionName."
 
 ---
 
-## Reglas para no irte por las ramas
+## 7. IE 3.3.2 — Participación técnica en GitHub (45 s)
 
-- **Timebox:** si un bloque se pasa, cortás con *"Lo detallo en el README, seguimos con…"*.
-- **No expliques Retrofit línea por línea.** Decí *"interfaz + `suspend` + `Response<T>`; está en `ApiConfig.kt`"* y seguí.
-- **No abras logcat.** Si algo falla, usá el modo sin conexión como parte del guion.
-- **No muestres más de 3 archivos:** `ApiConfig.kt`, `TraduccionRepository.kt` y `JaquiDataStore.kt`.
-- **Si te preguntan fuera de tu aporte:** una frase y derivás. Ejemplo: *"Eso está en `JaquiDataStore.kt`; lo detallo si lo pedís."*
-- **El PPT es cartel, no guion:** no lo leas.
+**Objetivo:** mostrar aporte personal.
 
----
+Ejecutar:
+```powershell
+git log --author="Javi" --oneline -5
+```
 
-## Preguntas que casi seguro caen
+> "Soy Javi-EP. Mis commits muestran aportes concretos: navegación/estados de Posts, integración de datos y correcciones, y el cambio de vocabulario con prueba y documentación. Cada cambio lo validé con compilación y pruebas."
 
-| Pregunta | Respuesta en 10 s |
-|---|---|
-| ¿Por qué no hay microservicios? | Indicación del docente: quitamos `backend/` y todo lo que apuntaba a `10.0.2.2`. |
-| ¿De dónde salen las 15 palabras? | De `VocabularioTransporte.kt`, incluidas en el APK y copiadas a DataStore. |
-| ¿Qué pasa si no hay internet? | Catálogo, juegos y login siguen funcionando; traducción cae a la copia local. |
-| ¿Qué pasa si falla Google Translate? | MyMemory responde; si fallan ambos, `fuente: copia-local`. |
-| ¿Por qué una factory para el ViewModel? | El constructor tenía un parámetro opcional y la reflexión fallaba en release. |
-| ¿Contraseñas en texto plano? | Es una demo académica; en producción se usaría hash con sal. |
+**Seleccionar 2-3 commits y explicar qué tocó cada uno.**
 
 ---
 
-## Checklist final
+## 8. Cierre (15 s)
 
-- [ ] Release instalado en el emulador (sin conflicto de firmas).
-- [ ] Tarjetas con las 15 palabras y la etiqueta "Vocabulario incluido".
-- [ ] WiFi apagado → siguen las 15 palabras → WiFi encendido.
-- [ ] Quiz y memorice con voz/vibración.
-- [ ] Registro y login locales.
-- [ ] Tres comandos `Invoke-RestMethod` a APIs externas.
-- [ ] 20/20 tests y `apksigner`.
-- [ ] Cierre con la matriz de 10 criterios.
+> "Demostré funcionamiento completo, arquitectura y persistencia, cambio en vivo con impacto real, pruebas unitarias, APK firmado y mi participación en GitHub. Quedo atento a preguntas."
+
+---
+
+## Respaldo si algo falla
+
+- **No compila en vivo**: mostrar el cambio ya hecho y la última ejecución verde de test/build.
+- **Falla internet en Posts**: mostrar estado de error/reintento; explicar que es API externa y la app maneja el fallo.
+- **Pregunta por microservicios/Trello**: "La entrega se centró en la arquitectura real del proyecto y en evidencia GitHub; no se incluyeron microservicios ni Trello."
+- **Pregunta por BD**: "La persistencia evaluada está en DataStore local y el catálogo incluido; el cambio en vivo impacta esa capa y la UI."
