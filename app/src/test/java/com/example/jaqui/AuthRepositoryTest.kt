@@ -22,8 +22,10 @@ class AuthRepositoryTest {
 
         val resultado = repositorio.registrar("Ana", "ana@correo.com", "12345678").getOrThrow()
 
-        assertEquals("almacenamiento local", resultado)
+        assertEquals("Ana", resultado.nombre)
+        assertEquals("ana@correo.com", resultado.correo)
         coVerify { almacenamiento.guardarUsuario("Ana", "ana@correo.com", "12345678") }
+        coVerify { almacenamiento.guardarSesion("Ana", "ana@correo.com") }
     }
 
     @Test
@@ -48,9 +50,12 @@ class AuthRepositoryTest {
     @Test
     fun `login local correcto devuelve exito`() = runTest {
         coEvery { almacenamiento.verificarCredenciales("ana@correo.com", "12345678") } returns true
+        coEvery { almacenamiento.obtenerNombreUsuario("ana@correo.com") } returns "Ana"
 
         val resultado = repositorio.verificarCredenciales("ana@correo.com", "12345678").getOrThrow()
 
-        assertEquals("almacenamiento local", resultado)
+        assertEquals("Ana", resultado.nombre)
+        assertEquals("ana@correo.com", resultado.correo)
+        coVerify { almacenamiento.guardarSesion("Ana", "ana@correo.com") }
     }
 }

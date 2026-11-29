@@ -21,6 +21,9 @@ class JaquiViewModelFactory(
         if (modelClass.isAssignableFrom(TarjetasViewModel::class.java)) {
             return TarjetasViewModel(application) as T
         }
+        if (modelClass.isAssignableFrom(SessionViewModel::class.java)) {
+            return SessionViewModel(application) as T
+        }
         throw IllegalArgumentException("ViewModel no soportado: ${modelClass.name}")
     }
 }

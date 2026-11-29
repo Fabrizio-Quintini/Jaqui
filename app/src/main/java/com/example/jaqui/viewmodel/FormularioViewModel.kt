@@ -70,21 +70,30 @@ class FormularioViewModel(
         }
     }
 
-    fun registrar(onExitoso: () -> Unit) {
+    fun registrar() {
         if (!validarFormulario()) return
 
         val estadoActual = _estado.value
         val correo = estadoActual.correo.trim().lowercase()
+        val nombre = estadoActual.nombre.trim()
 
         viewModelScope.launch {
             val resultado = repositorio.registrar(
-                nombre = estadoActual.nombre.trim(),
+                nombre = nombre,
                 correo = correo,
                 password = estadoActual.password
             )
 
             resultado
-                .onSuccess { onExitoso() }
+                .onSuccess { sesion ->
+                    _estado.update {
+                        it.copy(
+                            registroExitoso = true,
+                            nombreRegistrado = sesion.nombre,
+                            errores = FormularioErrores()
+                        )
+                    }
+                }
                 .onFailure { error ->
                     _estado.update {
                         it.copy(
@@ -95,6 +104,10 @@ class FormularioViewModel(
                     }
                 }
         }
+    }
+
+    fun consumirRegistroExitoso() {
+        _estado.update { it.copy(registroExitoso = false) }
     }
 
     private fun validarFormulario(): Boolean {

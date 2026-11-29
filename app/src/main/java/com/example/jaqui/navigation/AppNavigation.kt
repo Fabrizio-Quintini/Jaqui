@@ -3,6 +3,8 @@ package com.example.jaqui.navigation
 import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -14,18 +16,23 @@ import com.example.jaqui.ui.screens.FormularioScreen
 import com.example.jaqui.ui.screens.LoginScreen
 import com.example.jaqui.ui.screens.MemoriaScreen
 import com.example.jaqui.ui.screens.MenuScreen
+import com.example.jaqui.ui.screens.PerfilScreen
 import com.example.jaqui.ui.screens.PostScreen
 import com.example.jaqui.ui.screens.PronunciacionScreen
 import com.example.jaqui.ui.screens.QuizScreen
 import com.example.jaqui.ui.screens.TarjetasScreen
 import com.example.jaqui.ui.screens.TraductorScreen
 import com.example.jaqui.viewmodel.JaquiViewModelFactory
+import com.example.jaqui.viewmodel.SessionViewModel
 
 @Composable
 fun AppNavigation(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val application = LocalContext.current.applicationContext as Application
     val factory = remember { JaquiViewModelFactory(application) }
+    val sessionViewModel: SessionViewModel = viewModel(factory = factory)
+    val sesion by sessionViewModel.sesion.collectAsState()
+    val indiceTarjeta by sessionViewModel.indiceTarjeta.collectAsState()
 
     NavHost(
         navController = navController,
@@ -55,6 +62,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
 
         composable("menu") {
             MenuScreen(
+                sesion = sesion,
                 onTarjetasClick = {
                     navController.navigate("tarjetas")
                 },
@@ -69,6 +77,9 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 },
                 onPostsClick = {
                     navController.navigate("posts")
+                },
+                onPerfilClick = {
+                    navController.navigate("perfil")
                 }
             )
         }
@@ -123,6 +134,22 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             PronunciacionScreen(
                 viewModel = viewModel(),
                 onVolver = { navController.popBackStack() }
+            )
+        }
+
+        composable("perfil") {
+            PerfilScreen(
+                sesion = sesion,
+                indiceTarjeta = indiceTarjeta,
+                onVolver = { navController.popBackStack() },
+                onLoginClick = { navController.navigate("login") },
+                onRegistroClick = { navController.navigate("registro") },
+                onCerrarSesion = {
+                    sessionViewModel.cerrarSesion()
+                    navController.navigate("inicio") {
+                        popUpTo("inicio") { inclusive = true }
+                    }
+                }
             )
         }
     }

@@ -6,5 +6,7 @@ data class FormularioUiState(
     val password: String = "",
     val confirmarPassword: String = "",
     val aceptaTerminos: Boolean = false,
-    val errores: FormularioErrores = FormularioErrores()
+    val errores: FormularioErrores = FormularioErrores(),
+    val registroExitoso: Boolean = false,
+    val nombreRegistrado: String = ""
 )

@@ -57,7 +57,7 @@ class FormularioViewModelTest {
 
     @Test
     fun `debe mostrar error cuando el nombre esta vacio`() {
-        viewModel.registrar {}
+        viewModel.registrar()
 
         assertEquals(
             "El nombre es obligatorio",
@@ -70,7 +70,7 @@ class FormularioViewModelTest {
         completarFormulario()
         viewModel.onCorreoChange("correo-invalido")
 
-        viewModel.registrar {}
+        viewModel.registrar()
 
         assertEquals(
             "Correo inválido",
@@ -84,7 +84,7 @@ class FormularioViewModelTest {
         viewModel.onPasswordChange("123")
         viewModel.onConfirmarPasswordChange("123")
 
-        viewModel.registrar {}
+        viewModel.registrar()
 
         assertEquals(
             "Debe tener al menos 8 caracteres",
@@ -98,7 +98,7 @@ class FormularioViewModelTest {
         viewModel.onPasswordChange("12345678")
         viewModel.onConfirmarPasswordChange("87654321")
 
-        viewModel.registrar {}
+        viewModel.registrar()
 
         assertEquals(
             "Las contraseñas no coinciden",
@@ -111,7 +111,7 @@ class FormularioViewModelTest {
         completarFormulario()
         viewModel.onAceptaTerminosChange(false)
 
-        viewModel.registrar {}
+        viewModel.registrar()
 
         assertEquals(
             "Debes aceptar los términos y condiciones",

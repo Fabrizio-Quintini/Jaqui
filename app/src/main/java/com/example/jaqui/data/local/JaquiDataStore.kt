@@ -18,6 +18,11 @@ data class Usuario(
     val password: String
 )
 
+data class SesionUsuario(
+    val nombre: String,
+    val correo: String
+)
+
 private val Context.dataStore by preferencesDataStore(
     name = "jaqui_preferencias"
 )
@@ -31,11 +36,23 @@ class JaquiDataStore(private val context: Context) {
             stringPreferencesKey("usuarios")
         private val PALABRAS =
             stringPreferencesKey("palabras_cache")
+        private val SESION_NOMBRE =
+            stringPreferencesKey("sesion_nombre")
+        private val SESION_CORREO =
+            stringPreferencesKey("sesion_correo")
     }
 
     val indiceTarjeta: Flow<Int> =
         context.dataStore.data.map { preferencias ->
             preferencias[INDICE_TARJETA] ?: 0
+        }
+
+    val sesion: Flow<SesionUsuario?> =
+        context.dataStore.data.map { preferencias ->
+            val nombre = preferencias[SESION_NOMBRE]
+            val correo = preferencias[SESION_CORREO]
+            if (nombre.isNullOrBlank() || correo.isNullOrBlank()) null
+            else SesionUsuario(nombre = nombre, correo = correo)
         }
 
     suspend fun guardarIndiceTarjeta(indice: Int) {
@@ -71,6 +88,24 @@ class JaquiDataStore(private val context: Context) {
     ): Boolean {
         val usuario = obtenerUsuarios()[correo]
         return usuario != null && usuario.password == password
+    }
+
+    suspend fun obtenerNombreUsuario(correo: String): String? {
+        return obtenerUsuarios()[correo]?.nombre
+    }
+
+    suspend fun guardarSesion(nombre: String, correo: String) {
+        context.dataStore.edit { preferencias ->
+            preferencias[SESION_NOMBRE] = nombre
+            preferencias[SESION_CORREO] = correo
+        }
+    }
+
+    suspend fun cerrarSesion() {
+        context.dataStore.edit { preferencias ->
+            preferencias.remove(SESION_NOMBRE)
+            preferencias.remove(SESION_CORREO)
+        }
     }
 
     suspend fun guardarPalabras(palabras: List<Palabra>) {

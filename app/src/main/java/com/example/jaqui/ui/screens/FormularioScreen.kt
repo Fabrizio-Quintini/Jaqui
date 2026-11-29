@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -116,11 +117,7 @@ fun FormularioScreen(
             }
             Spacer(modifier = Modifier.height(24.dp))
             Button(
-                onClick = {
-                    viewModel.registrar {
-                        onRegistroExitoso()
-                    }
-                },
+                onClick = { viewModel.registrar() },
                 modifier = Modifier.width(240.dp)
             ) {
                 Text(text = "Registrarse")
@@ -132,6 +129,24 @@ fun FormularioScreen(
                     Text(text = "Inicia sesión")
                 }
             }
+        }
+
+        if (estado.registroExitoso) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("¡Registro exitoso!") },
+                text = {
+                    Text("¡Gracias, ${estado.nombreRegistrado}, por registrarte! Ya puedes empezar a practicar turco.")
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        viewModel.consumirRegistroExitoso()
+                        onRegistroExitoso()
+                    }) {
+                        Text("Continuar")
+                    }
+                }
+            )
         }
     }
 }
