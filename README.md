@@ -11,7 +11,7 @@ Documentación para la defensa individual del Examen Final Transversal (EFT).
 - **Público objetivo:** estudiantes hispanohablantes que inician en turco y necesitan práctica corta y repetible.
 - **Problemática:** las apps de vocabulario suelen depender de internet, no pronuncian las palabras ni entregan retroalimentación inmediata.
 - **Hipótesis:** combinar juegos cortos, voz del sistema, vibración y persistencia local mejora la práctica autónoma.
-- **Alcance:** una sola Activity, Compose + Material 3, `minSdk 24`, tres juegos, registro/login local, catálogo de 15 palabras incluido, dos APIs externas (traducción y posts) y APK firmado.
+- **Alcance:** una sola Activity, Compose + Material 3, `minSdk 24`, tres juegos, registro/login local, catálogo de 16 palabras incluido, dos APIs externas (traducción y posts) y APK firmado.
 - **Fuera de alcance:** backend propio, autenticación con tokens/JWT, sincronización multi-dispositivo y producción (las contraseñas de DataStore se guardan en texto plano; ver §11).
 
 ---
@@ -26,7 +26,7 @@ ViewModel (StateFlow + coroutines)
    ▼
 Repositorios (interfaces + implementaciones)
    ├── AuthRepository ────────► JaquiDataStore (usuarios)
-   ├── ContenidoRepository ──► VocabularioTransporte (15 palabras)
+   ├── ContenidoRepository ──► VocabularioTransporte (16 palabras)
    │                           └──► JaquiDataStore (caché)
    ├── TraduccionRepository ─► Google Translate ─► MyMemory ─► copia local
    ├── PostRepository ───────► API pública JSONPlaceholder
@@ -92,9 +92,9 @@ DataStore es asíncrono (Flow + coroutines), hace escrituras atómicas y no bloq
 
 ### Vocabulario incluido
 
-`model/VocabularioTransporte.kt` contiene las 15 palabras que antes servía el microservicio de contenidos:
+`model/VocabularioTransporte.kt` contiene las 16 palabras del vocabulario incluido:
 
-`Araba/Auto`, `Otobüs/Autobús`, `Tren/Tren`, `Uçak/Avión`, `Bisiklet/Bicicleta`, `Gemi/Barco`, `Kitap/Libro`, `Elma/Manzana`, `Su/Agua`, `Kedi/Gato`, `Köpek/Perro`, `Anne/Madre`, `Baba/Padre`, `Ev/Casa` y `Güneş/Sol`.
+`Araba/Auto`, `Otobüs/Autobús`, `Tren/Tren`, `Uçak/Avión`, `Bisiklet/Bicicleta`, `Gemi/Barco`, `Taksi/Taxi`, `Kitap/Libro`, `Elma/Manzana`, `Su/Agua`, `Kedi/Gato`, `Köpek/Perro`, `Anne/Madre`, `Baba/Padre`, `Ev/Casa` y `Güneş/Sol`.
 
 Al entrar a Tarjetas, `ContenidoRepository` entrega ese catálogo y guarda una copia en DataStore. La pantalla muestra **"Vocabulario incluido · funciona sin internet"**. Si por algún motivo falla la escritura, se lee la copia guardada y se muestra **"Contenido guardado (sin conexión)"**.
 
@@ -192,7 +192,7 @@ Certificado verificado:
 
 ## 11. Limitaciones y temas para la defensa
 
-- El catálogo de vocabulario es fijo (15 palabras incluidas en la app).
+- El catálogo de vocabulario es fijo (16 palabras incluidas en la app).
 - Las contraseñas de DataStore se guardan en texto plano porque es una demo académica; en producción se usaría hash con sal y HTTPS.
 - La API de Google Translate es un endpoint público no oficial; se incluye MyMemory como respaldo y `copia-local` como último recurso.
 - No hay sincronización entre dispositivos ni backend: cada instalación conserva sus propios datos.

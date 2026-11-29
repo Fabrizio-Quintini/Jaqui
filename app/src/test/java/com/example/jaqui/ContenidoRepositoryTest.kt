@@ -10,6 +10,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.IOException
 
@@ -25,9 +26,10 @@ class ContenidoRepositoryTest {
 
         val resultado = repositorio.obtenerPalabras().getOrThrow()
 
-        assertEquals(15, resultado.palabras.size)
+        assertEquals(16, resultado.palabras.size)
         assertEquals("Auto", resultado.palabras[0].espanol)
         assertEquals("vocabulario incluido", resultado.origen)
+        assertTrue(resultado.palabras.any { it.turco == "Taksi" && it.espanol == "Taxi" })
         coVerify { almacenamiento.guardarPalabras(any()) }
     }
 

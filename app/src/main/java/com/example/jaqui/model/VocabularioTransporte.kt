@@ -16,6 +16,7 @@ object VocabularioTransporte {
         Palabra("✈️", "Uçak", "Avión"),
         Palabra("🚲", "Bisiklet", "Bicicleta"),
         Palabra("🚢", "Gemi", "Barco"),
+        Palabra("🚕", "Taksi", "Taxi"),
         Palabra("📚", "Kitap", "Libro"),
         Palabra("🍎", "Elma", "Manzana"),
         Palabra("💧", "Su", "Agua"),
