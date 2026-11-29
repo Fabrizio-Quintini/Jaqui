@@ -28,10 +28,10 @@ class TarjetasViewModel(
 
     init {
         viewModelScope.launch {
-            val resultado = repository.obtenerPalabras()
-            val palabras = resultado.getOrNull()?.palabras.orEmpty()
-            val origen = resultado.getOrNull()?.origen ?: "sin datos"
-            val guardado = almacenamiento.indiceTarjeta.first()
+            val resultado = runCatching { repository.obtenerPalabras() }
+            val palabras = resultado.getOrNull()?.getOrNull()?.palabras.orEmpty()
+            val origen = resultado.getOrNull()?.getOrNull()?.origen ?: "sin datos"
+            val guardado = runCatching { almacenamiento.indiceTarjeta.first() }.getOrDefault(0)
             val indice = if (palabras.isEmpty()) 0 else guardado.coerceIn(0, palabras.lastIndex)
 
             _estado.update {

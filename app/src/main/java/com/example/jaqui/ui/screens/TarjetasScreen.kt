@@ -28,14 +28,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.jaqui.viewmodel.TarjetasViewModel
 import java.util.Locale
 
 @Composable
 fun TarjetasScreen(
     modifier: Modifier = Modifier,
-    viewModel: TarjetasViewModel = viewModel()
+    viewModel: TarjetasViewModel
 ) {
     val estado by viewModel.estado.collectAsState()
     val palabraActual = estado.palabras.getOrNull(estado.indiceActual)

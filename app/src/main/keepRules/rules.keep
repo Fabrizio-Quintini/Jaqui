@@ -4,9 +4,18 @@
 # For more details, see
 #   https://d.android.com/r/tools/r8/keep-rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Retrofit crea los servicios por reflexión (proxy dinámico).
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+-keepattributes AnnotationDefault
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
+-dontwarn kotlin.Unit
+-dontwarn javax.annotation.**
+
+# Interfaces de la app y clases de OkHttp/Retrofit: evita que R8 fusione
+# lambdas sintéticas incompatibles (ClassCastException en release).
+-keep interface com.example.jaqui.data.remote.** { *; }
+-keep class okhttp3.** { *; }
+-keep class retrofit2.** { *; }

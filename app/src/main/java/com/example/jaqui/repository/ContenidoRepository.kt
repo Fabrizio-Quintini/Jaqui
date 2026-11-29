@@ -22,11 +22,21 @@ interface ContenidoRepository {
  */
 class ContenidoRepositoryImpl(
     private val almacenamiento: JaquiDataStore,
-    private val traduccion: TraduccionRepository = TraduccionRepositoryImpl(
-        ApiConfig.googleTranslateApi,
-        ApiConfig.myMemoryApi
-    )
+    traduccionFactory: () -> TraduccionRepository = {
+        TraduccionRepositoryImpl(ApiConfig.googleTranslateApi, ApiConfig.myMemoryApi)
+    }
 ) : ContenidoRepository {
+
+    /**
+     * Los clientes Retrofit se crean solo cuando se pide una traducción.
+     * Crearlos al abrir Tarjetas provocaba un ClassCastException con R8 en release.
+     */
+    private val traduccion: TraduccionRepository by lazy(traduccionFactory)
+
+    constructor(
+        almacenamiento: JaquiDataStore,
+        traduccion: TraduccionRepository
+    ) : this(almacenamiento, { traduccion })
 
     override suspend fun obtenerPalabras(): Result<PalabrasResultado> = try {
         val palabras = VocabularioTransporte.palabras
