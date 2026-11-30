@@ -24,6 +24,15 @@ class JaquiViewModelFactory(
         if (modelClass.isAssignableFrom(SessionViewModel::class.java)) {
             return SessionViewModel(application) as T
         }
+        if (modelClass.isAssignableFrom(QuizViewModel::class.java)) {
+            return QuizViewModel(application) as T
+        }
+        if (modelClass.isAssignableFrom(MemoriaViewModel::class.java)) {
+            return MemoriaViewModel(application) as T
+        }
+        if (modelClass.isAssignableFrom(PronunciacionViewModel::class.java)) {
+            return PronunciacionViewModel(application) as T
+        }
         throw IllegalArgumentException("ViewModel no soportado: ${modelClass.name}")
     }
 }

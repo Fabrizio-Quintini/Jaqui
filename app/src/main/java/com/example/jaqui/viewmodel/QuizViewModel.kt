@@ -1,7 +1,10 @@
 
 package com.example.jaqui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.jaqui.data.local.JaquiDataStore
 import com.example.jaqui.model.Palabra
 import com.example.jaqui.model.QuizUiState
 import com.example.jaqui.model.VocabularioMemoria
@@ -9,9 +12,18 @@ import com.example.jaqui.model.VocabularioTransporte
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
-class QuizViewModel : ViewModel() {
+class QuizViewModel @JvmOverloads constructor(
+    application: Application,
+    private val almacenamiento: JaquiDataStore = JaquiDataStore(application)
+) : AndroidViewModel(application) {
+
+    private var persistirProgreso = false
 
     private val palabras = (
             VocabularioTransporte.palabras +
@@ -30,7 +42,12 @@ class QuizViewModel : ViewModel() {
     val estado: StateFlow<QuizUiState> = _estado.asStateFlow()
 
     init {
-        prepararPregunta()
+        viewModelScope.launch {
+            val sesion = almacenamiento.sesion.first()
+            persistirProgreso = sesion != null
+            val restaurado = if (persistirProgreso) cargarGuardado() else false
+            if (!restaurado) prepararPregunta()
+        }
     }
 
     private fun imagenPara(turco: String): String {
@@ -76,6 +93,7 @@ class QuizViewModel : ViewModel() {
                 terminado = false
             )
         }
+        guardarSiCorresponde()
     }
 
     fun responder(opcion: String) {
@@ -103,6 +121,7 @@ class QuizViewModel : ViewModel() {
                 }
             )
         }
+        guardarSiCorresponde()
     }
 
     fun siguientePregunta() {
@@ -124,6 +143,47 @@ class QuizViewModel : ViewModel() {
     fun reiniciar() {
         _estado.value = QuizUiState()
         prepararPregunta()
+    }
+
+    private fun guardarSiCorresponde() {
+        if (!persistirProgreso) return
+        val estado = _estado.value
+        viewModelScope.launch {
+            runCatching { almacenamiento.guardarEstadoQuiz(serializar(estado)) }
+        }
+    }
+
+    private suspend fun cargarGuardado(): Boolean {
+        val json = runCatching { almacenamiento.obtenerEstadoQuiz() }.getOrNull() ?: return false
+        val estado = runCatching { deserializar(json) }.getOrNull() ?: return false
+        if (estado.opciones.isEmpty() && !estado.terminado) return false
+        _estado.value = estado
+        return true
+    }
+
+    private fun serializar(estado: QuizUiState): String = JSONObject().apply {
+        put("indiceActual", estado.indiceActual)
+        put("opciones", JSONArray(estado.opciones))
+        put("respuestaSeleccionada", estado.respuestaSeleccionada ?: JSONObject.NULL)
+        put("mensaje", estado.mensaje ?: JSONObject.NULL)
+        put("puntuacion", estado.puntuacion)
+        put("preguntasRespondidas", estado.preguntasRespondidas)
+        put("terminado", estado.terminado)
+    }.toString()
+
+    private fun deserializar(json: String): QuizUiState {
+        val o = JSONObject(json)
+        val opcionesJson = o.optJSONArray("opciones") ?: JSONArray()
+        val opciones = (0 until opcionesJson.length()).map { opcionesJson.optString(it) }
+        return QuizUiState(
+            indiceActual = o.optInt("indiceActual"),
+            opciones = opciones,
+            respuestaSeleccionada = if (o.isNull("respuestaSeleccionada")) null else o.optString("respuestaSeleccionada"),
+            mensaje = if (o.isNull("mensaje")) null else o.optString("mensaje"),
+            puntuacion = o.optInt("puntuacion"),
+            preguntasRespondidas = o.optInt("preguntasRespondidas"),
+            terminado = o.optBoolean("terminado")
+        )
     }
 
     fun obtenerImagen(): String {

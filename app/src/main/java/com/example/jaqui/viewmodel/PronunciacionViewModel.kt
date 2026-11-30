@@ -1,18 +1,37 @@
 package com.example.jaqui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.jaqui.data.local.JaquiDataStore
 import com.example.jaqui.model.PronunciacionUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.text.Normalizer
 import java.util.Locale
 
-class PronunciacionViewModel : ViewModel() {
+class PronunciacionViewModel @JvmOverloads constructor(
+    application: Application,
+    private val almacenamiento: JaquiDataStore = JaquiDataStore(application)
+) : AndroidViewModel(application) {
+
+    private var persistirProgreso = false
 
     private val _estado = MutableStateFlow(PronunciacionUiState())
     val estado: StateFlow<PronunciacionUiState> = _estado.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val sesion = almacenamiento.sesion.first()
+            persistirProgreso = sesion != null
+            if (persistirProgreso) cargarGuardado()
+        }
+    }
 
     fun onPermisoResultado(concedido: Boolean) {
         _estado.update {
@@ -66,6 +85,7 @@ class PronunciacionViewModel : ViewModel() {
                 mensaje = resultado.mensaje
             )
         }
+        guardarSiCorresponde()
     }
 
     fun siguiente() {
@@ -84,6 +104,7 @@ class PronunciacionViewModel : ViewModel() {
                 )
             }
         }
+        guardarSiCorresponde()
     }
 
     fun reiniciar() {
@@ -91,6 +112,39 @@ class PronunciacionViewModel : ViewModel() {
             reconocimientoDisponible = _estado.value.reconocimientoDisponible,
             permisoConcedido = _estado.value.permisoConcedido
         )
+        guardarSiCorresponde()
+    }
+
+    private fun guardarSiCorresponde() {
+        if (!persistirProgreso) return
+        val e = _estado.value
+        viewModelScope.launch {
+            runCatching {
+                almacenamiento.guardarEstadoPronunciacion(
+                    JSONObject().apply {
+                        put("indiceActual", e.indiceActual)
+                        put("puntaje", e.puntaje)
+                        put("respondidas", e.respondidas)
+                        put("terminado", e.terminado)
+                    }.toString()
+                )
+            }
+        }
+    }
+
+    private suspend fun cargarGuardado() {
+        val json = runCatching { almacenamiento.obtenerEstadoPronunciacion() }.getOrNull() ?: return
+        val o = runCatching { JSONObject(json) }.getOrNull() ?: return
+        val indice = o.optInt("indiceActual", 0)
+        _estado.update {
+            val maxIndice = (it.palabras.size - 1).coerceAtLeast(0)
+            it.copy(
+                indiceActual = indice.coerceIn(0, maxIndice),
+                puntaje = o.optInt("puntaje", 0),
+                respondidas = o.optInt("respondidas", 0),
+                terminado = o.optBoolean("terminado", false)
+            )
+        }
     }
 
     internal fun evaluarPronunciacion(objetivo: String, reconocido: String): ResultadoPronunciacion {

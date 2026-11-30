@@ -40,6 +40,12 @@ class JaquiDataStore(private val context: Context) {
             stringPreferencesKey("sesion_nombre")
         private val SESION_CORREO =
             stringPreferencesKey("sesion_correo")
+        private val QUIZ_ESTADO =
+            stringPreferencesKey("quiz_estado")
+        private val MEMORIA_ESTADO =
+            stringPreferencesKey("memoria_estado")
+        private val PRONUNCIACION_ESTADO =
+            stringPreferencesKey("pronunciacion_estado")
     }
 
     val indiceTarjeta: Flow<Int> =
@@ -105,8 +111,29 @@ class JaquiDataStore(private val context: Context) {
         context.dataStore.edit { preferencias ->
             preferencias.remove(SESION_NOMBRE)
             preferencias.remove(SESION_CORREO)
+            preferencias.remove(QUIZ_ESTADO)
+            preferencias.remove(MEMORIA_ESTADO)
+            preferencias.remove(PRONUNCIACION_ESTADO)
         }
     }
+
+    suspend fun guardarEstadoQuiz(json: String) {
+        context.dataStore.edit { preferencias -> preferencias[QUIZ_ESTADO] = json }
+    }
+
+    suspend fun obtenerEstadoQuiz(): String? = context.dataStore.data.first()[QUIZ_ESTADO]
+
+    suspend fun guardarEstadoMemoria(json: String) {
+        context.dataStore.edit { preferencias -> preferencias[MEMORIA_ESTADO] = json }
+    }
+
+    suspend fun obtenerEstadoMemoria(): String? = context.dataStore.data.first()[MEMORIA_ESTADO]
+
+    suspend fun guardarEstadoPronunciacion(json: String) {
+        context.dataStore.edit { preferencias -> preferencias[PRONUNCIACION_ESTADO] = json }
+    }
+
+    suspend fun obtenerEstadoPronunciacion(): String? = context.dataStore.data.first()[PRONUNCIACION_ESTADO]
 
     suspend fun guardarPalabras(palabras: List<Palabra>) {
         context.dataStore.edit { preferencias ->

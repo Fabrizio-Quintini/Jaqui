@@ -120,19 +120,22 @@ fun AppNavigation(modifier: Modifier = Modifier) {
         }
 
         composable("quiz") {
-            QuizScreen(onVolver = { navController.popBackStack() })
+            QuizScreen(
+                viewModel = viewModel(factory = factory),
+                onVolver = { navController.popBackStack() }
+            )
         }
 
         composable("memoria") {
             MemoriaScreen(
-                viewModel = viewModel(),
+                viewModel = viewModel(factory = factory),
                 onVolver = { navController.popBackStack() }
             )
         }
 
         composable("pronunciacion") {
             PronunciacionScreen(
-                viewModel = viewModel(),
+                viewModel = viewModel(factory = factory),
                 onVolver = { navController.popBackStack() }
             )
         }
