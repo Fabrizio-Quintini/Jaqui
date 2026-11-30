@@ -49,7 +49,7 @@ Repositorios (interfaces + implementaciones)
 | `.../data/remote/` | Retrofit para posts y traducción, DTOs y `ApiConfig` |
 | `.../data/local/` | `JaquiDataStore` |
 | `.../model/` | `UiState`, `VocabularioTransporte` y modelos |
-| `docs/` | Guías de estudio, defensa y guiones de demo/presentación |
+| `docs/` (solo local, no versionado) | Guías de estudio, defensa y guiones de demo/presentación |
 | `app/src/test/` | Pruebas unitarias locales |
 
 ---
@@ -190,7 +190,7 @@ Certificado verificado:
 | Persistencia local y APIs externas | Catálogo incluido + DataStore para usuarios/palabras + traducción y posts por HTTPS; sin backend propio |
 | Pruebas unitarias | 6 clases de test, 20 casos, `.\gradlew.bat test` |
 | APK firmado | `app-release.apk` + certificado verificado con `apksigner` |
-| Documentación técnica | Este `README.md` y `docs/` |
+| Documentación técnica | Este `README.md` (las guías y guiones de apoyo son material local, no incluido en el repositorio) |
 
 > El criterio "Microservicios" de versiones anteriores fue reemplazado por **"Persistencia local y APIs externas"** según la indicación del docente: el proyecto no incluye servidores propios.
 
@@ -202,7 +202,7 @@ Certificado verificado:
 - Las contraseñas de DataStore se guardan en texto plano porque es una demo académica; en producción se usaría hash con sal y HTTPS.
 - La API de Google Translate es un endpoint público no oficial; se incluye MyMemory como respaldo y `copia-local` como último recurso.
 - No hay sincronización entre dispositivos ni backend: cada instalación conserva sus propios datos.
-- La presentación `Presentacion_Jaqui.pptx` debe ser completada manualmente con nombres/roles individuales; los guiones están en `docs/guion-demo.md` y `docs/guion-ppt.md`.
+- La presentación y los guiones de demo/defensa son material de apoyo local (no incluido en el repositorio); deben completarse manualmente con nombres/roles individuales.
 
 ---
 

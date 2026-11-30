@@ -19,3 +19,5 @@ local.properties
 keystore.properties
 release/
 *.jks
+# Documentación y presentación de uso personal (no se versionan)
+/docs/
